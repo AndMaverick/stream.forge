@@ -787,10 +787,10 @@ func (l *Log) OffsetForTime(ts int64) (int64, error) {
 		if s.batches == 0 {
 			continue
 		}
+		// Entries hold the running maximum timestamp at sparse index points. The
+		// first batch that reaches ts lies after the last entry below ts, which
+		// may be the final entry: batches after it are not indexed.
 		j := sort.Search(len(s.entries), func(j int) bool { return s.entries[j].ts >= ts })
-		if j == len(s.entries) {
-			continue
-		}
 		pos := int64(0)
 		if j > 0 {
 			pos = int64(s.entries[j-1].pos)

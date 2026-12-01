@@ -125,3 +125,23 @@ func TestAllFaultsWithCorruption(t *testing.T) {
 		runAndCheck(t, sc)
 	}
 }
+
+// A run is a pure function of its seed: the digest folds in every client
+// acknowledgement, read, join and fault action with its virtual timestamp.
+func TestDeterminismSameSeedSameTrace(t *testing.T) {
+	run := func(seed int64) sim.Result {
+		sc := faultScenario(seed, sim.AllFaults(1))
+		sc.Nemesis.Corrupt = true
+		return runAndCheck(t, sc)
+	}
+	a, b := run(9001), run(9001)
+	if a.Digest != b.Digest || a.World.Events != b.World.Events || a.NetStats != b.NetStats {
+		t.Fatalf("same seed diverged: %x vs %x, events %d vs %d, net %+v vs %+v", a.Digest, b.Digest, a.World.Events, b.World.Events, a.NetStats, b.NetStats)
+	}
+	if c := run(9002); c.Digest == a.Digest {
+		t.Fatal("different seeds produced identical traces")
+	}
+	if a.World.Events < 200 {
+		t.Fatalf("trace too thin to mean anything: %d events", a.World.Events)
+	}
+}

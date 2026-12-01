@@ -247,3 +247,36 @@ func (c *Cluster) PartitionLeader(topic string, part int32) *Node {
 	}
 	return best
 }
+
+// Do delivers a client call to broker `to` and advances virtual time until the
+// handler signals completion through done, or budgetMs passes. It reports
+// whether the call completed. The handler captures its result in a closure.
+func (c *Cluster) Do(to int32, budgetMs int64, fn func(b *cluster.Broker, done func())) bool {
+	finished := false
+	c.RPC(to, func(b *cluster.Broker, reply func(func())) {
+		fn(b, func() { reply(func() { finished = true }) })
+	})
+	for t := int64(0); t < budgetMs && !finished; t += 5 {
+		c.Run(5)
+	}
+	return finished
+}
+
+// ControllerID returns the id of the ready controller or 0.
+func (c *Cluster) ControllerID() int32 {
+	if nd := c.Controller(); nd != nil {
+		return nd.ID
+	}
+	return 0
+}
+
+// RunUntil advances time in 20 ms steps until cond holds or budgetMs passes.
+func (c *Cluster) RunUntil(budgetMs int64, cond func() bool) bool {
+	for t := int64(0); t < budgetMs; t += 20 {
+		if cond() {
+			return true
+		}
+		c.Run(20)
+	}
+	return cond()
+}

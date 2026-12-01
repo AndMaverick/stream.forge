@@ -581,3 +581,28 @@ func FuzzOpenArbitrarySegment(f *testing.F) {
 		}
 	})
 }
+
+// Regression: batches written after the last sparse index entry of a segment
+// were invisible to OffsetForTime, which then answered "end of log".
+func TestOffsetForTimeFindsBatchesAfterLastIndexEntry(t *testing.T) {
+	fs := vfs.NewMem(5)
+	cfg := DefaultConfig()
+	cfg.IndexIntervalBytes = 1 << 20 // one index entry for the whole segment
+	l, _ := open(t, fs, cfg)
+	for i := 0; i < 6; i++ {
+		if _, _, err := l.Append(mkBatch(t, 1, nil, 10, int64(1000*(i+1))), 1, uint64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for ts, want := range map[int64]int64{500: 0, 1000: 0, 1001: 1, 3500: 3, 6000: 5, 6001: 6} {
+		if got, err := l.OffsetForTime(ts); err != nil || got != want {
+			t.Fatalf("OffsetForTime(%d) = %d, %v; want %d", ts, got, err, want)
+		}
+	}
+	// And after a reopen, when the index is rebuilt from disk.
+	l.Close()
+	l, _ = open(t, fs, cfg)
+	if got, _ := l.OffsetForTime(3500); got != 3 {
+		t.Fatalf("after reopen OffsetForTime(3500) = %d, want 3", got)
+	}
+}

@@ -139,6 +139,9 @@ func (r *Reader) BytesNoCopy() []byte {
 	return r.take(int(n))
 }
 
+// BytesNoCopyN returns the next n raw bytes (no length prefix), aliasing the input.
+func (r *Reader) BytesNoCopyN(n int) []byte { return r.take(n) }
+
 func (r *Reader) Str() string { return string(r.BytesNoCopy()) }
 
 // Count reads a 32-bit element count and checks it against the remaining input

@@ -617,7 +617,14 @@ func (b *Broker) Metadata(names []string) MetadataResp {
 	for _, n := range names {
 		t := b.meta.state.Topics[n]
 		if t == nil {
-			resp.Topics = append(resp.Topics, TopicInfo{Name: n, Err: ErrUnknownTopic})
+			// A broker that has just restarted or been partitioned away holds an
+			// older copy of the metadata; do not tell a client that a topic does
+			// not exist until this copy is known to be current.
+			code := ErrUnknownTopic
+			if !b.metaCurrent() {
+				code = ErrUnavailable
+			}
+			resp.Topics = append(resp.Topics, TopicInfo{Name: n, Err: code})
 			continue
 		}
 		ti := TopicInfo{Name: n, Config: t.Config}
@@ -631,6 +638,16 @@ func (b *Broker) Metadata(names []string) MetadataResp {
 		resp.Topics = append(resp.Topics, ti)
 	}
 	return resp
+}
+
+// metaCurrent reports whether this broker's copy of the metadata has applied
+// everything it knows to be committed and has a leader to learn more from.
+func (b *Broker) metaCurrent() bool {
+	if b.meta.ready() {
+		return true
+	}
+	n := b.meta.node
+	return n != nil && n.Lead() != 0 && n.Applied() >= n.Commit()
 }
 
 func (b *Broker) notController() (ErrCode, int32) { return ErrNotController, b.Controller() }

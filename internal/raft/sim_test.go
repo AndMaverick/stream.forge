@@ -817,3 +817,49 @@ func FuzzUnmarshalMessage(f *testing.F) {
 		}
 	})
 }
+
+// Regression: a node that joins with no knowledge of the bootstrap
+// configuration and catches up by replaying the log (no snapshot) must derive
+// the group's real configuration. Before conf-change entries carried the full
+// resulting membership it ended up believing it was the only voter and could
+// elect itself leader of a one-node group.
+func TestJoinerReplayingLogDerivesTrueMembership(t *testing.T) {
+	c := newCluster(t, 77, []raft.ID{1, 2, 3}, []raft.ID{4}, nil) // compactAt 0: no snapshots
+	c.run(2000)
+	for i := 0; i < 10; i++ {
+		c.propose(fmt.Sprintf("a%d", i))
+		c.run(30)
+	}
+	for _, cc := range []raft.ConfChange{{Type: raft.AddLearner, Node: 4}, {Type: raft.AddVoter, Node: 4}} {
+		l := c.leader()
+		if _, _, err := l.n.Propose(raft.EntryConfChange, cc.Marshal()); err != nil {
+			t.Fatal(err)
+		}
+		c.pump(l)
+		c.run(500)
+	}
+	c.run(3000)
+	want := c.leader().n.Members()
+	got := c.nodes[4].n.Members()
+	if fmt.Sprint(got) != fmt.Sprint(want) || len(want.Voters) != 4 {
+		t.Fatalf("joiner configuration %v, group configuration %v", got, want)
+	}
+	if installs := c.installs; installs != 0 {
+		t.Fatalf("test must exercise log replay, but %d snapshot installs happened", installs)
+	}
+}
+
+func TestConfChangeRoundTrip(t *testing.T) {
+	in := raft.ConfChange{Type: raft.AddVoter, Node: 7, Full: true, Members: raft.Membership{Voters: []raft.ID{1, 7}, Learners: []raft.ID{9}}}
+	out, err := raft.UnmarshalConfChange(in.Marshal())
+	if err != nil || fmt.Sprint(out) != fmt.Sprint(in) {
+		t.Fatalf("round trip: %v %+v", err, out)
+	}
+	delta, err := raft.UnmarshalConfChange(raft.ConfChange{Type: raft.RemoveNode, Node: 3}.Marshal())
+	if err != nil || delta.Full || delta.Node != 3 {
+		t.Fatalf("delta round trip: %v %+v", err, delta)
+	}
+	if _, err := raft.UnmarshalConfChange([]byte{9, 0, 0, 0, 1, 0}); err == nil {
+		t.Fatal("bad type accepted")
+	}
+}

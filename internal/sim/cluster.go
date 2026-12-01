@@ -19,7 +19,9 @@ type Node struct {
 	FS    *vfs.Mem
 	B     *cluster.Broker
 	Alive bool
-	gen   int
+	// Skew is added to the virtual clock the broker sees (clock skew faults).
+	Skew int64
+	gen  int
 }
 
 // Cluster is a set of simulated brokers sharing a network.
@@ -72,7 +74,7 @@ func (c *Cluster) start(nd *Node) {
 	cfg.ID = nd.ID
 	cfg.FS = nd.FS
 	cfg.Dir = path.Join("data", "b"+string(rune('0'+nd.ID)))
-	cfg.Now = c.Net.Now
+	cfg.Now = func() int64 { return c.Net.Now() + nd.Skew }
 	cfg.Seed = c.Seed
 	cfg.TickMsHint = c.TickMs
 	nd.gen++
@@ -99,6 +101,9 @@ func (c *Cluster) start(nd *Node) {
 	}
 	c.Net.After(int64(c.Rng.Intn(int(c.TickMs))), tick)
 }
+
+// Incarnation counts how many times the broker has been started.
+func (n *Node) Incarnation() int { return n.gen }
 
 // Kill simulates power loss on a broker: unsynced file data is lost or torn.
 func (c *Cluster) Kill(id int32) {

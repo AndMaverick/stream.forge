@@ -51,21 +51,35 @@ const (
 )
 
 // ConfChange is the payload of an EntryConfChange entry.
+//
+// The leader stamps every entry with the complete resulting configuration
+// (Full, Members). A replica that replays the log therefore derives the right
+// configuration even when it did not know the group's bootstrap configuration,
+// which lives only in the snapshot record at index 0 of the founders' logs.
 type ConfChange struct {
-	Type ConfChangeType
-	Node ID
+	Type    ConfChangeType
+	Node    ID
+	Full    bool
+	Members Membership
 }
 
 func (c ConfChange) Marshal() []byte {
 	w := codec.Writer{}
 	w.U8(uint8(c.Type))
 	w.I32(c.Node)
+	w.Bool(c.Full)
+	if c.Full {
+		c.Members.write(&w)
+	}
 	return w.Buf
 }
 
 func UnmarshalConfChange(b []byte) (ConfChange, error) {
 	r := codec.NewReader(b)
-	c := ConfChange{Type: ConfChangeType(r.U8()), Node: r.I32()}
+	c := ConfChange{Type: ConfChangeType(r.U8()), Node: r.I32(), Full: r.Bool()}
+	if c.Full {
+		c.Members = readMembership(r)
+	}
 	if err := r.Done(); err != nil {
 		return c, err
 	}
@@ -117,7 +131,16 @@ func removeID(s []ID, id ID) []ID {
 	return out
 }
 
-// Apply returns the membership after cc.
+// Next returns the membership in effect after cc was appended: the full
+// configuration the leader stamped on it, or the delta applied to m.
+func (m Membership) Next(cc ConfChange) Membership {
+	if cc.Full {
+		return Membership{Voters: append([]ID(nil), cc.Members.Voters...), Learners: append([]ID(nil), cc.Members.Learners...)}
+	}
+	return m.Apply(cc)
+}
+
+// Apply returns the membership after the delta cc.
 func (m Membership) Apply(cc ConfChange) Membership {
 	switch cc.Type {
 	case AddLearner:

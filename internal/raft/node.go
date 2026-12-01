@@ -151,7 +151,7 @@ func (n *Node) recomputeMembers() {
 		}
 		if es[0].Type == EntryConfChange {
 			if cc, err := UnmarshalConfChange(es[0].Data); err == nil {
-				m = m.Apply(cc)
+				m = m.Next(cc)
 				n.pendConf = es[0].Index
 			}
 		}
@@ -169,7 +169,7 @@ func (n *Node) membersAt(index uint64) Membership {
 		}
 		if es[0].Type == EntryConfChange {
 			if cc, err := UnmarshalConfChange(es[0].Data); err == nil {
-				m = m.Apply(cc)
+				m = m.Next(cc)
 			}
 		}
 	}
@@ -352,9 +352,12 @@ func (n *Node) Propose(typ EntryType, data []byte) (index, term uint64, err erro
 		if err != nil {
 			return 0, 0, err
 		}
-		if next := n.members.Apply(cc); len(next.Voters) == 0 {
+		next := n.members.Apply(cc)
+		if len(next.Voters) == 0 {
 			return 0, 0, fmt.Errorf("raft: change would leave no voters")
 		}
+		cc.Full, cc.Members = true, next
+		data = cc.Marshal()
 	}
 	idx := n.st.LastIndex() + 1
 	n.appendEntries([]Entry{{Type: typ, Data: data}})
@@ -387,7 +390,7 @@ func (n *Node) applyConfEntry(e Entry) {
 	if err != nil {
 		return
 	}
-	n.members = n.members.Apply(cc)
+	n.members = n.members.Next(cc)
 	n.pendConf = e.Index
 	if n.role == Leader {
 		switch cc.Type {

@@ -47,6 +47,11 @@ type Config struct {
 	ProduceBytesPerSec     float64 // per client id; <=0 disables
 	ProduceBurstBytes      float64
 
+	// OnMetaApply, when set, is called after the metadata state machine applies a
+	// command (not for replays of already applied indexes). Tests and invariant
+	// checkers use it; production leaves it nil.
+	OnMetaApply func(broker int32, index uint64, cmd *Command, res Result, state *Meta)
+
 	ProduceTimeoutMs  int64
 	RecoveryBackoffMs int64
 	MaintMs           int64
@@ -995,7 +1000,11 @@ func (g *metaGroup) pump() {
 			g.state.Applied = e.Index
 			res = Result{Err: ErrInvalidRequest}
 		} else {
+			before := g.state.Applied
 			res = g.state.Apply(e.Index, cmd)
+			if g.b.cfg.OnMetaApply != nil && e.Index > before {
+				g.b.cfg.OnMetaApply(g.b.cfg.ID, e.Index, cmd, res, g.state)
+			}
 		}
 		if res.Changed {
 			changed = true

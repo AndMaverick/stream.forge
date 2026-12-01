@@ -1078,3 +1078,19 @@ func TestErrCodes(t *testing.T) {
 		t.Fatal("TP string")
 	}
 }
+
+// Regression: on a single replica the entry commits and applies at once, before
+// the leader-ack pass runs; the AcksLeader callback must still be answered
+// (found by driving sfctl produce -acks leader against a one broker cluster,
+// where the producer waited forever).
+func TestAcksLeaderSingleReplicaIsAnswered(t *testing.T) {
+	e := newEnv(t, 13, 1, nil)
+	e.topic("one", 1, 1, nil)
+	lead := e.leader("one", 0)
+	for i := 0; i < 5; i++ {
+		r := e.produce(lead.ID, cluster.ProduceReq{Topic: "one", Partition: 0, Batch: vals("x"), Acks: cluster.AcksLeader})
+		if r.Err != cluster.ErrNone || r.BaseOffset != -1 {
+			t.Fatalf("acks leader on one replica: %+v", r)
+		}
+	}
+}

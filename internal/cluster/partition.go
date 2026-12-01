@@ -447,7 +447,14 @@ func (p *Partition) resolve(e raft.Entry, resp ProduceResp, applied bool) {
 	if pd.term != e.Term {
 		resp = ProduceResp{Err: ErrProposalLost, BaseOffset: -1, Leader: p.leaderHint()}
 	}
-	if pd.cb != nil && pd.acks == AcksAll {
+	if pd.cb != nil {
+		// An AcksLeader callback normally ran already, in resolveLeaderAcks, once
+		// the entry was in the leader's log. If the entry was applied first (a
+		// single replica commits at once) it must still be answered, or the
+		// producer would wait for a response that never comes.
+		if pd.acks == AcksLeader && resp.Err == ErrNone {
+			resp.BaseOffset = -1
+		}
 		pd.cb(resp)
 	}
 }

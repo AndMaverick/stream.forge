@@ -116,8 +116,7 @@ type Client struct {
 
 	mu       sync.Mutex
 	conns    map[string]*conn
-	meta     *Metadata
-	metaAt   time.Time
+	tcache   map[string]cachedTopic // topic metadata learned from any Metadata call
 	brokers  map[int32]string
 	closed   bool
 	nextBoot int
@@ -129,7 +128,7 @@ func New(cfg Config) (*Client, error) {
 	if len(cfg.Brokers) == 0 {
 		return nil, errors.New("streamforge: no bootstrap brokers configured")
 	}
-	return &Client{cfg: cfg, conns: map[string]*conn{}, brokers: map[int32]string{}}, nil
+	return &Client{cfg: cfg, conns: map[string]*conn{}, brokers: map[int32]string{}, tcache: map[string]cachedTopic{}}, nil
 }
 
 // Close closes every connection.
@@ -379,8 +378,11 @@ func (c *Client) Metadata(ctx context.Context, topics ...string) (*Metadata, err
 			c.brokers[br.ID] = br.Addr
 		}
 	}
-	if len(topics) == 0 {
-		c.meta, c.metaAt = &m, time.Now()
+	now := time.Now()
+	for i := range m.Topics {
+		if m.Topics[i].Err == cluster.ErrNone {
+			c.tcache[m.Topics[i].Name] = cachedTopic{info: m.Topics[i], at: now}
+		}
 	}
 	c.mu.Unlock()
 	return &m, nil
@@ -548,20 +550,29 @@ func (c *Client) leaderCall(ctx context.Context, topic string, part int32, api u
 
 func (c *Client) invalidate() {
 	c.mu.Lock()
-	c.metaAt = time.Time{}
+	c.tcache = map[string]cachedTopic{}
 	c.mu.Unlock()
 }
 
+// cachedTopic is a topic's metadata and when it was fetched. A producer or
+// consumer asks for it on every batch or fetch, so it is cached for a short time
+// and dropped whenever a request fails.
+type cachedTopic struct {
+	info cluster.TopicInfo
+	at   time.Time
+}
+
+const topicMetaTTL = 30 * time.Second
+
 // topicMeta returns the (possibly cached) metadata of one topic.
 func (c *Client) topicMeta(ctx context.Context, topic string, fresh bool) (*cluster.TopicInfo, error) {
-	c.mu.Lock()
-	m, at := c.meta, c.metaAt
-	c.mu.Unlock()
-	if !fresh && m != nil && time.Since(at) < 30*time.Second {
-		for i := range m.Topics {
-			if m.Topics[i].Name == topic && m.Topics[i].Err == cluster.ErrNone {
-				return &m.Topics[i], nil
-			}
+	if !fresh {
+		c.mu.Lock()
+		ct, ok := c.tcache[topic]
+		c.mu.Unlock()
+		if ok && time.Since(ct.at) < topicMetaTTL {
+			info := ct.info
+			return &info, nil
 		}
 	}
 	nm, err := c.Metadata(ctx, topic)

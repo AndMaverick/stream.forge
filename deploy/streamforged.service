@@ -1,0 +1,29 @@
+# systemd unit for one broker. Copy to /etc/systemd/system/streamforged@.service
+# and start broker N with:  systemctl enable --now streamforged@1
+# Per broker settings go in /etc/streamforge/broker-N.env as SF_* variables
+# (SF_ID, SF_PEERS, SF_AUTH_FILE, SF_TLS_CERT, SF_TLS_KEY ...).
+[Unit]
+Description=stream.forge broker %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=streamforge
+Group=streamforge
+EnvironmentFile=/etc/streamforge/broker-%i.env
+Environment=SF_DATA=/var/lib/streamforge/%i
+ExecStart=/usr/local/bin/streamforged
+# The broker hands over leadership and syncs state on SIGTERM.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/streamforge
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

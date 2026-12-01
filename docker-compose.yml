@@ -1,0 +1,51 @@
+# A three broker stream.forge cluster on one host, for trying the product out.
+# Not a production topology: one host is one failure domain.
+#
+#   mkdir -p secrets && cp deploy/auth.example.json secrets/auth.json   # then edit the secrets
+#   docker compose up --build
+#   docker compose run --rm sfctl topics create orders -partitions 3 -rf 3
+#
+# Brokers advertise their compose service names, so clients must run on the same
+# compose network (the sfctl service does) or resolve those names.
+x-broker: &broker
+  build: .
+  image: streamforge:dev
+  restart: unless-stopped
+  environment: &env
+    SF_PEERS: "1=broker1:9092,2=broker2:9092,3=broker3:9092"
+    SF_AUTH_FILE: /secrets/auth.json
+    SF_LISTEN: "0.0.0.0:9092"
+    SF_HTTP: "0.0.0.0:9093"
+  volumes:
+    - ./secrets:/secrets:ro
+
+services:
+  broker1:
+    <<: *broker
+    environment: { <<: *env, SF_ID: "1" }
+    volumes: ["./secrets:/secrets:ro", "broker1:/data"]
+    ports: ["127.0.0.1:19092:9092", "127.0.0.1:19093:9093"]
+  broker2:
+    <<: *broker
+    environment: { <<: *env, SF_ID: "2" }
+    volumes: ["./secrets:/secrets:ro", "broker2:/data"]
+    ports: ["127.0.0.1:29092:9092", "127.0.0.1:29093:9093"]
+  broker3:
+    <<: *broker
+    environment: { <<: *env, SF_ID: "3" }
+    volumes: ["./secrets:/secrets:ro", "broker3:/data"]
+    ports: ["127.0.0.1:39092:9092", "127.0.0.1:39093:9093"]
+  sfctl:
+    image: streamforge:dev
+    profiles: ["tools"]
+    entrypoint: ["/usr/local/bin/sfctl"]
+    environment:
+      SF_BROKERS: "broker1:9092,broker2:9092,broker3:9092"
+      SF_USER: admin
+    volumes: ["./secrets:/secrets:ro"]
+    command: ["-secret-file", "/secrets/admin.secret", "metadata"]
+
+volumes:
+  broker1:
+  broker2:
+  broker3:

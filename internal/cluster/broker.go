@@ -529,7 +529,7 @@ func (b *Broker) Produce(req ProduceReq, cb func(ProduceResp)) {
 	tp := TP{req.Topic, req.Partition}
 	t := b.metaTopic(req.Topic)
 	if t == nil {
-		fail(ErrUnknownTopic)
+		fail(b.unknownTopicCode())
 		return
 	}
 	if req.Partition < 0 || int(req.Partition) >= len(t.Parts) {
@@ -571,7 +571,7 @@ func (b *Broker) Fetch(req FetchReq, cb func(FetchResp)) {
 	}
 	t := b.metaTopic(req.Topic)
 	if t == nil {
-		cb(FetchResp{Err: ErrUnknownTopic})
+		cb(FetchResp{Err: b.unknownTopicCode()})
 		return
 	}
 	if req.Partition < 0 || int(req.Partition) >= len(t.Parts) {
@@ -590,7 +590,7 @@ func (b *Broker) Fetch(req FetchReq, cb func(FetchResp)) {
 func (b *Broker) ListOffsets(topic string, part int32, spec int64) ListOffsetsResp {
 	t := b.metaTopic(topic)
 	if t == nil {
-		return ListOffsetsResp{Err: ErrUnknownTopic}
+		return ListOffsetsResp{Err: b.unknownTopicCode()}
 	}
 	if part < 0 || int(part) >= len(t.Parts) {
 		return ListOffsetsResp{Err: ErrUnknownPartition}
@@ -620,11 +620,7 @@ func (b *Broker) Metadata(names []string) MetadataResp {
 			// A broker that has just restarted or been partitioned away holds an
 			// older copy of the metadata; do not tell a client that a topic does
 			// not exist until this copy is known to be current.
-			code := ErrUnknownTopic
-			if !b.metaCurrent() {
-				code = ErrUnavailable
-			}
-			resp.Topics = append(resp.Topics, TopicInfo{Name: n, Err: code})
+			resp.Topics = append(resp.Topics, TopicInfo{Name: n, Err: b.unknownTopicCode()})
 			continue
 		}
 		ti := TopicInfo{Name: n, Config: t.Config}
@@ -638,6 +634,18 @@ func (b *Broker) Metadata(names []string) MetadataResp {
 		resp.Topics = append(resp.Topics, ti)
 	}
 	return resp
+}
+
+// unknownTopicCode is the answer for a topic this broker does not know. A broker
+// that has just restarted or been partitioned away holds an older copy of the
+// metadata, and a client with a cached leader address can reach it directly, so
+// every request path reports the retriable unavailable until the copy is current
+// and only then the final unknown_topic.
+func (b *Broker) unknownTopicCode() ErrCode {
+	if !b.metaCurrent() {
+		return ErrUnavailable
+	}
+	return ErrUnknownTopic
 }
 
 // metaCurrent reports whether this broker's copy of the metadata has applied

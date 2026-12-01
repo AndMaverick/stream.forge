@@ -1,0 +1,35 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:5ee9ddb9-e722-43b1-b342-de9def9a4477",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-01T23:35:35Z",
+    "tools": [{"name": "tools/sbom.sh"}],
+    "component": {
+      "type": "application",
+      "bom-ref": "streamforge",
+      "name": "streamforge",
+      "version": "cd2a253",
+      "description": "stream.forge distributed event streaming platform: streamforged, sfctl and libraries",
+      "licenses": [{"license": {"name": "Proprietary, all rights reserved (see LICENSE)"}}],
+      "supplier": {"name": "AndMaverick LLC"}
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "go-stdlib",
+      "name": "go-standard-library",
+      "version": "go1.24.7",
+      "description": "Go standard library compiled into every binary; the Go toolchain is the only external build input",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "purl": "pkg:golang/std@1.24.7",
+      "externalReferences": [{"type": "website", "url": "https://go.dev"}]
+    }
+  ],
+  "dependencies": [
+    {"ref": "streamforge", "dependsOn": ["go-stdlib"]},
+    {"ref": "go-stdlib", "dependsOn": []}
+  ]
+}

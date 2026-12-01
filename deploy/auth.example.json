@@ -1,0 +1,9 @@
+{
+  "cluster_key": "REPLACE-WITH-A-RANDOM-32-CHARACTER-KEY",
+  "users": [
+    {"name": "admin", "secret": "REPLACE-ADMIN-SECRET", "admin": true},
+    {"name": "app", "secret": "REPLACE-APP-SECRET", "rules": [
+      {"allow": ["produce", "consume", "group"], "resources": ["orders.*"]}
+    ]}
+  ]
+}

@@ -96,7 +96,7 @@ func run(args []string, stdout, stderr io.Writer, sig <-chan os.Signal, started 
 	idle := fs.Duration("idle-timeout", envDuration("idle-timeout", 0), "close client connections idle this long (0 disables)")
 	maxPending := fs.Int64("max-pending-bytes", atoi64Or(envOr("max-pending-bytes", ""), 0), "limit on unresolved produce bytes (0 selects the default)")
 	rate := fs.Float64("produce-bytes-per-sec", atofOr(envOr("produce-bytes-per-sec", ""), 0), "per client id produce rate limit (0 disables)")
-	scrub := fs.Duration("scrub-interval", envDuration("scrub-interval", 0), "interval between integrity scans of partition logs (0 disables)")
+	scrub := fs.Duration("scrub-interval", envDuration("scrub-interval", 0), "interval between integrity scans of partition logs (0 selects the default of 10 minutes, a negative value disables)")
 	stopWait := fs.Duration("shutdown-timeout", envDuration("shutdown-timeout", 15*time.Second), "time allowed for a graceful stop")
 	version := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {

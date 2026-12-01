@@ -1,0 +1,4 @@
+.git
+measurements
+bench/results
+*.test

@@ -588,7 +588,10 @@ func TestSlowClientIsDisconnectedAndBrokerStaysResponsive(t *testing.T) {
 	if _, err := c.ListOffset(ctx, "big", 0, client.Latest); err != nil {
 		t.Fatal(err)
 	}
-	if d := time.Since(start); d > 2*time.Second {
+	// A loop blocked on the stalled client would answer only after the 30 s write
+	// timeout; 5 s separates that from a loaded or race instrumented machine
+	// (the earlier 2 s limit failed at 2.5 s under the race detector at load 7).
+	if d := time.Since(start); d > 5*time.Second {
 		t.Fatalf("broker slow to answer while a client stalled: %v", d)
 	}
 }

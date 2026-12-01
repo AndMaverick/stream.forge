@@ -7,6 +7,7 @@ import (
 	"streamforge/internal/cluster"
 	"streamforge/internal/record"
 	"streamforge/internal/sim"
+	"streamforge/internal/vfs"
 )
 
 // env is a simulated cluster with synchronous helpers for directed tests.
@@ -1092,5 +1093,35 @@ func TestAcksLeaderSingleReplicaIsAnswered(t *testing.T) {
 		if r.Err != cluster.ErrNone || r.BaseOffset != -1 {
 			t.Fatalf("acks leader on one replica: %+v", r)
 		}
+	}
+}
+
+// Regression: a broker that has just started has not learned the metadata yet.
+// A client holding a cached leader address can reach it directly, and then every
+// request path must answer the retriable unavailable, never the final
+// unknown_topic (found when the client began caching topic metadata and a restart
+// test failed with unknown_topic from list offsets).
+func TestFreshBrokerAnswersUnavailableNotUnknownTopic(t *testing.T) {
+	b, err := cluster.NewBroker(cluster.Config{ID: 1, Peers: map[int32]string{1: "a", 2: "b", 3: "c"}, Dir: "/b1", FS: vfs.NewMem(1),
+		Now: func() int64 { return 0 }, Send: func(int32, []byte) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if r := b.ListOffsets("t", 0, cluster.OffsetLatest); r.Err != cluster.ErrUnavailable {
+		t.Fatalf("list offsets: %v", r.Err)
+	}
+	var fr cluster.FetchResp
+	b.Fetch(cluster.FetchReq{Topic: "t", Partition: 0, Offset: 0, MaxBytes: 1000}, func(r cluster.FetchResp) { fr = r })
+	if fr.Err != cluster.ErrUnavailable {
+		t.Fatalf("fetch: %v", fr.Err)
+	}
+	var pr cluster.ProduceResp
+	b.Produce(cluster.ProduceReq{Topic: "t", Partition: 0, Batch: vals("x"), Acks: cluster.AcksAll}, func(r cluster.ProduceResp) { pr = r })
+	if pr.Err != cluster.ErrUnavailable {
+		t.Fatalf("produce: %v", pr.Err)
+	}
+	if md := b.Metadata([]string{"t"}); md.Topics[0].Err != cluster.ErrUnavailable {
+		t.Fatalf("metadata: %v", md.Topics[0].Err)
 	}
 }

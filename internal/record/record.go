@@ -6,7 +6,7 @@
 //	off  size field
 //	  0     8 baseOffset       offset of the first record (assigned by the log)
 //	  8     4 length           number of bytes that follow this field
-//	 12     4 crc              CRC-32C of bytes [16, 12+length)
+//	 12     4 crc              CRC-32C of every byte of the batch except these four
 //	 16     1 magic            format version, currently 1
 //	 17     1 attributes       bits 0-1 compression codec, bit 2 control batch
 //	 18     4 count            number of records in the payload
@@ -19,8 +19,10 @@
 //	 62     8 raftIndex        replication-log index that produced this batch (0 if none)
 //	 70     n payload          records, optionally compressed
 //
-// Every field after the length is covered by the CRC, so a torn or corrupted
-// header is detected exactly like a corrupted payload.
+// Every byte of the batch other than the checksum field itself is covered by
+// the CRC, base offset and length included, so a torn or corrupted header is
+// detected exactly like a corrupted payload. Assign recomputes the checksum
+// when the log stamps the real base offset.
 package record
 
 import (
@@ -91,6 +93,14 @@ var (
 )
 
 var castagnoli = crc32.MakeTable(crc32.Castagnoli)
+
+// batchSum is the checksum of a batch of total bytes: CRC-32C over every byte
+// except the checksum field itself, so the base offset and the length are
+// protected as well as the body. (An earlier layout left the base offset
+// outside the checksum; a flipped bit there was served to readers.)
+func batchSum(b []byte, total int) uint32 {
+	return crc32.Update(crc32.Checksum(b[:crcOffset], castagnoli), castagnoli, b[bodyOffset:total])
+}
 
 // Header is a record of the fixed batch header fields.
 type Header struct {
@@ -178,7 +188,7 @@ func Verify(b []byte) (Header, error) {
 	if len(b) < h.Total() {
 		return h, ErrShort
 	}
-	if crc32.Checksum(b[bodyOffset:h.Total()], castagnoli) != h.CRC {
+	if batchSum(b, h.Total()) != h.CRC {
 		return h, fmt.Errorf("%w: checksum mismatch", ErrCorrupt)
 	}
 	return h, nil
@@ -192,7 +202,7 @@ func Assign(b []byte, baseOffset int64, appendTime int64, raftIndex uint64) {
 	binary.BigEndian.PutUint64(b[42:], uint64(appendTime))
 	binary.BigEndian.PutUint64(b[62:], raftIndex)
 	total := 12 + int(binary.BigEndian.Uint32(b[8:]))
-	binary.BigEndian.PutUint32(b[crcOffset:], crc32.Checksum(b[bodyOffset:total], castagnoli))
+	binary.BigEndian.PutUint32(b[crcOffset:], batchSum(b, total))
 }
 
 // Decode parses and verifies one batch from the front of b and returns it with
@@ -414,7 +424,7 @@ func Encode(b *Batch) ([]byte, error) {
 	binary.BigEndian.PutUint32(out[58:], uint32(h.BaseSeq))
 	binary.BigEndian.PutUint64(out[62:], h.RaftIndex)
 	copy(out[HeaderSize:], payload)
-	binary.BigEndian.PutUint32(out[crcOffset:], crc32.Checksum(out[bodyOffset:], castagnoli))
+	binary.BigEndian.PutUint32(out[crcOffset:], batchSum(out, total))
 	return out, nil
 }
 

@@ -37,6 +37,8 @@ type Nemesis struct {
 	active  bool
 	Actions map[string]int
 	Log     []string
+
+	corruptedAt map[string]int64
 }
 
 // NewNemesis creates an idle nemesis.
@@ -47,7 +49,7 @@ func NewNemesis(w *World, cfg NemesisConfig) *Nemesis {
 	if cfg.MaxGap < cfg.MinGap {
 		cfg.MaxGap = cfg.MinGap * 4
 	}
-	n := &Nemesis{w: w, cfg: cfg, Actions: map[string]int{}}
+	n := &Nemesis{w: w, cfg: cfg, Actions: map[string]int{}, corruptedAt: map[string]int64{}}
 	w.Nem = n
 	return n
 }
@@ -231,6 +233,14 @@ func (n *Nemesis) corrupt() {
 		return
 	}
 	f := files[w.Rng.Intn(len(files))]
+	// The cluster tolerates damage to one replica of a partition at a time: a
+	// second damaged replica before the first is repaired can lose the data that
+	// only the damaged copies held. Keep corruptions of one partition apart.
+	key := f[strings.Index(f, "/partitions/"):strings.Index(f, "/log/")]
+	if last, ok := n.corruptedAt[key]; ok && w.now()-last < 20000 {
+		return
+	}
+	n.corruptedAt[key] = w.now()
 	raw, err := nd.FS.ReadFile(f)
 	if err != nil || len(raw) == 0 {
 		return
@@ -381,6 +391,9 @@ func (s Scenario) Run() Result {
 		s.RF = 3
 	}
 	cfg := s.Broker
+	if cfg.MaintMs == 0 {
+		cfg.MaintMs, cfg.ScrubMs = 2000, 2000
+	}
 	if cfg.SnapshotEntries == 0 {
 		cfg.SnapshotEntries = 40
 		cfg.SnapshotBytes = 1 << 20
@@ -423,6 +436,7 @@ func (s Scenario) Run() Result {
 	if s.Hook != nil {
 		s.Hook(w)
 	}
+	w.Every(500, func() { w.repairDegraded(s.Topic) })
 	nem := NewNemesis(w, s.Nemesis)
 	start := w.now()
 	nem.Start()
@@ -473,6 +487,71 @@ func (w *World) Quiesce(budgetMs int64, topic string, groups []string) bool {
 			if w.settled(topic, groups) {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+type repair struct{}
+
+// repairDegraded is the operator procedure for a replica whose data log was
+// damaged beyond what its replication log can rebuild: remove it from the
+// replica set (which deletes its files once the removal completes), then add a
+// broker back until the topic has its configured replication factor again, so
+// the new replica catches up from the leader by snapshot transfer. The
+// procedure is stateless: it looks only at the replicated metadata.
+func (w *World) repairDegraded(topic string) {
+	c := w.C
+	ctl := c.Controller()
+	if ctl == nil {
+		return
+	}
+	t := ctl.B.MetaState().Topics[topic]
+	if t == nil {
+		return
+	}
+	admin := func(part int32, target []int32) {
+		c.RPC(ctl.ID, func(b *cluster.Broker, reply func(func())) {
+			b.Reassign(topic, part, target, func(cluster.AdminResp) { reply(func() {}) })
+		})
+	}
+	for i, pm := range t.Parts {
+		if pm.Target != nil {
+			continue
+		}
+		tp := cluster.TP{Topic: topic, Partition: int32(i)}
+		var healthy []int32
+		bad := int32(0)
+		for _, id := range pm.Replicas {
+			p := c.Nodes[id].B.Partition(tp)
+			if c.Nodes[id].Alive && p != nil && p.Degraded() {
+				if bad == 0 {
+					bad = id
+				}
+				continue
+			}
+			healthy = append(healthy, id)
+		}
+		switch {
+		case bad != 0 && len(pm.Replicas) >= 2:
+			w.Trace("repair %v remove %d", tp, bad)
+			admin(int32(i), healthy)
+		case len(pm.Replicas) < int(t.Config.ReplicationFactor):
+			for _, id := range c.IDs {
+				if !containsID(pm.Replicas, id) {
+					w.Trace("repair %v add %d", tp, id)
+					admin(int32(i), append(append([]int32(nil), pm.Replicas...), id))
+					break
+				}
+			}
+		}
+	}
+}
+
+func containsID(s []int32, v int32) bool {
+	for _, x := range s {
+		if x == v {
+			return true
 		}
 	}
 	return false

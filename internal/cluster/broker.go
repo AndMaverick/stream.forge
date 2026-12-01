@@ -55,9 +55,12 @@ type Config struct {
 	ProduceTimeoutMs  int64
 	RecoveryBackoffMs int64
 	MaintMs           int64
-	ReportMs          int64
-	TickMsHint        int64 // duration of one Tick in milliseconds (liveness windows)
-	DefaultSessionMs  int64
+	// ScrubMs is the interval between full integrity scans of each replica's data
+	// log (0 disables). A scan that finds damage fail-stops the replica.
+	ScrubMs          int64
+	ReportMs         int64
+	TickMsHint       int64 // duration of one Tick in milliseconds (liveness windows)
+	DefaultSessionMs int64
 }
 
 func (c *Config) defaults() {
@@ -84,6 +87,9 @@ func (c *Config) defaults() {
 	set64(&c.ProduceTimeoutMs, 15000)
 	set64(&c.RecoveryBackoffMs, 1000)
 	set64(&c.MaintMs, 30000)
+	if c.ScrubMs == 0 {
+		c.ScrubMs = 600000
+	}
 	set64(&c.ReportMs, 1000)
 	set64(&c.DefaultSessionMs, 10000)
 	if c.ProduceBurstBytes <= 0 {

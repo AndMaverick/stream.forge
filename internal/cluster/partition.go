@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"path"
 	"sort"
+	"sync/atomic"
 
 	"streamforge/internal/codec"
 	"streamforge/internal/raft"
@@ -72,6 +73,14 @@ type Partition struct {
 	reportedAt   int64
 	doneReportAt int64
 	maintAt      int64
+	xfer         int
+	scrubAt      int64
+
+	// damaged is set (possibly from a background goroutine) when the data log
+	// was found corrupt outside a request path; the next pump fail-stops the
+	// replica so that it reopens, truncates at the damage and, if committed
+	// data was lost, marks itself degraded.
+	damaged atomic.Pointer[string]
 
 	Report seglog.RecoveryReport
 }
@@ -131,6 +140,7 @@ func (p *Partition) open(initial raft.Membership) error {
 		return err
 	}
 	p.st, p.log, p.node = st, lg, node
+	node.SetCanLead(!p.degraded)
 	p.offline, p.failErr = false, nil
 	p.curTerm, p.termStart, p.lastRole = 0, 0, raft.Follower
 	return nil
@@ -284,10 +294,20 @@ func (p *Partition) maintenance(now int64) {
 	}
 	lg := p.log
 	compact := p.cfg.Compact
+	scrub := p.b.cfg.ScrubMs > 0 && now >= p.scrubAt
+	if scrub {
+		p.scrubAt = now + p.b.cfg.ScrubMs
+	}
 	run(func() {
 		lg.EnforceRetention(now)
 		if compact {
 			lg.Compact(now)
+		}
+		if scrub {
+			if probs, err := lg.Scrub(); err == nil && len(probs) > 0 {
+				msg := fmt.Sprintf("scrub found damage in segment %d at %d: %s", probs[0].Segment, probs[0].Position, probs[0].Reason)
+				p.damaged.Store(&msg)
+			}
 		}
 	})
 }
@@ -316,6 +336,11 @@ func (p *Partition) pump() {
 	if p.node == nil {
 		return
 	}
+	if msg := p.damaged.Swap(nil); msg != nil {
+		p.b.metrics.corruptReads++
+		p.failStop(errors.New(*msg))
+		return
+	}
 	rd, err := p.node.Ready()
 	if err != nil {
 		p.failStop(err)
@@ -339,11 +364,15 @@ func (p *Partition) pump() {
 }
 
 func (p *Partition) transferAway() {
+	var others []int32
 	for _, v := range p.node.Members().Voters {
 		if v != p.b.cfg.ID {
-			p.node.TransferLeadership(v)
-			return
+			others = append(others, v)
 		}
+	}
+	if len(others) > 0 {
+		p.xfer++
+		p.node.TransferLeadership(others[p.xfer%len(others)])
 	}
 }
 
@@ -670,14 +699,21 @@ func (p *Partition) driveReassign(pm *PartMeta, now int64) {
 			continue
 		}
 		if v == self {
+			// Hand leadership to a caught-up member of the target set first. A
+			// candidate that cannot lead (degraded data log) ignores the
+			// transfer, so rotate through the candidates across attempts.
+			var cands []int32
 			for _, t := range m.Voters {
 				if contains32(pm.Target, t) {
 					if match, _, ok := p.node.Progress(t); ok && match+16 >= p.node.LastIndex() {
-						p.node.TransferLeadership(t)
-						p.markDirty()
+						cands = append(cands, t)
 					}
-					return
 				}
+			}
+			if len(cands) > 0 {
+				p.xfer++
+				p.node.TransferLeadership(cands[p.xfer%len(cands)])
+				p.markDirty()
 			}
 			return
 		}
@@ -718,6 +754,10 @@ func (p *Partition) SnapshotChunk(meta raft.SnapshotMeta, cursor []byte) ([]byte
 	}
 	data, next, err := p.log.Read(start, snapChunkBytes)
 	if err != nil {
+		if errors.Is(err, seglog.ErrCorrupt) {
+			msg := "snapshot read: " + err.Error()
+			p.damaged.Store(&msg)
+		}
 		return nil, false, err
 	}
 	cut := false
@@ -773,6 +813,7 @@ func (p *Partition) InstallChunk(meta raft.SnapshotMeta, data []byte, first, don
 			return nil, err
 		}
 		p.degraded = false
+		p.node.SetCanLead(true)
 	}
 	w := codec.Writer{}
 	w.I64(p.log.EndOffset())

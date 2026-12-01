@@ -60,10 +60,8 @@ func TestEveryBitFlipDetected(t *testing.T) {
 		for bit := 0; bit < 8; bit++ {
 			c := append([]byte(nil), raw...)
 			c[i] ^= 1 << bit
-			// base offset (bytes 0-7) is outside the checksum by design
-			if i < 8 {
-				continue
-			}
+			// Regression: the base offset (bytes 0-7) used to be outside the
+			// checksum and a flipped bit there reached consumers.
 			if _, _, err := Decode(c); err == nil {
 				t.Fatalf("flip byte %d bit %d not detected", i, bit)
 			}

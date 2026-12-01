@@ -284,11 +284,21 @@ func (m *Meta) Apply(index uint64, c *Command) Result {
 			return Result{Err: ErrInvalidReplication}
 		}
 		p := t.Parts[c.Partition]
-		if sameSet(p.Replicas, c.Replicas) {
-			p.Target = nil
-		} else {
-			p.Target = append([]int32(nil), c.Replicas...)
+		if p.Target != nil {
+			// The group's Raft membership is already part-way between Replicas and
+			// Target. Replacing or cancelling the target now would leave members
+			// that are in neither set, and their replicas would be deleted while
+			// the group still counts them, orphaning the partition. One
+			// reassignment per partition at a time.
+			if sameSet(p.Target, c.Replicas) {
+				return Result{}
+			}
+			return Result{Err: ErrInProgress}
 		}
+		if sameSet(p.Replicas, c.Replicas) {
+			return Result{}
+		}
+		p.Target = append([]int32(nil), c.Replicas...)
 		return Result{Changed: true}
 	case CmdReassignDone:
 		t := m.Topics[c.Topic]

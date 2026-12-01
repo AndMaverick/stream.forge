@@ -40,13 +40,14 @@ const (
 	ErrUnavailable
 	ErrAuth
 	ErrForbidden
+	ErrInProgress
 )
 
 var errNames = [...]string{"none", "unknown_topic", "unknown_partition", "not_leader", "not_controller",
 	"offset_out_of_range", "overloaded", "invalid_request", "illegal_generation", "unknown_member",
 	"not_assigned", "out_of_order_sequence", "corrupt", "storage", "timeout", "topic_exists",
 	"invalid_replication", "shutting_down", "message_too_large", "throttled", "proposal_lost",
-	"unavailable", "auth", "forbidden"}
+	"unavailable", "auth", "forbidden", "in_progress"}
 
 func (c ErrCode) String() string {
 	if int(c) < len(errNames) {

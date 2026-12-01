@@ -62,6 +62,7 @@ type Node struct {
 	applied   uint64
 	persisted uint64
 	members   Membership
+	noLead    bool
 	pendConf  uint64
 
 	electionElapsed  int
@@ -125,8 +126,15 @@ func (n *Node) LastIndex() uint64   { return n.st.LastIndex() }
 func (n *Node) PendingConf() bool   { return n.pendConf > n.commit }
 func (n *Node) quorum() int         { return len(n.members.Voters)/2 + 1 }
 func (n *Node) promotable() bool    { return n.members.isVoter(n.id) }
-func (n *Node) lastTerm() uint64    { t, _ := n.st.Term(n.st.LastIndex()); return t }
-func (n *Node) isLeader() bool      { return n.role == Leader }
+func (n *Node) canCampaign() bool   { return n.promotable() && !n.noLead }
+
+// SetCanLead controls whether this node may start elections or accept a
+// leadership transfer. A node that cannot lead still votes and replicates, so
+// quorums are unaffected; the broker uses it to keep replicas whose state
+// machine is damaged from becoming leader.
+func (n *Node) SetCanLead(ok bool) { n.noLead = !ok }
+func (n *Node) lastTerm() uint64   { t, _ := n.st.Term(n.st.LastIndex()); return t }
+func (n *Node) isLeader() bool     { return n.role == Leader }
 
 // Progress returns the leader's view of a follower.
 func (n *Node) Progress(id ID) (match, next uint64, ok bool) {
@@ -237,7 +245,7 @@ func (n *Node) Tick() {
 		}
 		return
 	}
-	if n.promotable() && n.electionElapsed >= n.randTimeout {
+	if n.canCampaign() && n.electionElapsed >= n.randTimeout {
 		n.campaign(false)
 	}
 }
@@ -587,7 +595,7 @@ func (n *Node) Step(m Message) {
 			n.handleSnapResp(m)
 		}
 	case MsgTimeoutNow:
-		if n.role == Follower && n.promotable() && m.From == n.lead {
+		if n.role == Follower && n.canCampaign() && m.From == n.lead {
 			n.campaign(true)
 		}
 	}

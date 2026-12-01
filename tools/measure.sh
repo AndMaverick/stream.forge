@@ -34,9 +34,11 @@ echo "== tests with coverage (go test -p 1 -cover)"
 go test -p 1 -count=1 -cover ./... 2>&1 | grep -v '^{' | tee "$out/test-cover.txt"
 grep -E '^(FAIL|---)' "$out/test-cover.txt" && fail=1
 
-echo "== statement coverage, merged across packages"
-go test -p 1 -count=1 -coverpkg=./... -coverprofile="$out/cover.out" ./... > /dev/null 2>&1
-go tool cover -func="$out/cover.out" | tail -1 | tee "$out/cover-total.txt"
+if [ "${COVER_MERGED:-0}" = 1 ]; then
+  echo "== statement coverage, merged across packages (COVER_MERGED=1; runs the suite a second time)"
+  go test -p 1 -count=1 -coverpkg=./... -coverprofile="$out/cover.out" ./... > /dev/null 2>&1
+  go tool cover -func="$out/cover.out" | tail -1 | tee "$out/cover-total.txt"
+fi
 
 echo "== test counts"
 grep -E '"(test_functions|fuzz_targets)"' "$out/source.json" | head

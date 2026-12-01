@@ -1,0 +1,267 @@
+{
+  "environment": {
+    "timestamp": "2026-12-01T23:39:35Z",
+    "go_version": "go1.24.7",
+    "goos": "linux",
+    "goarch": "amd64",
+    "num_cpu": 2,
+    "gomaxprocs": 2,
+    "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "mem_total_mb": 8023,
+    "kernel": "Linux 6.18.44-fc-v1045",
+    "git_commit": "64daa03",
+    "git_dirty": false,
+    "data_dir_fs": "ext4",
+    "brokers": 3,
+    "topology": "3 broker processes and the load generator on one host, loopback TCP, fsync before every acknowledgement",
+    "note": "numbers are from a small shared machine and are indicative only; compare runs by their recorded load averages",
+    "loadavg_at_start": "3.09 4.19 3.39 (at start); 4.22 4.37 3.52 (at end)"
+  },
+  "results": [
+    {
+      "scenario": "produce rf3 acks=all 1KiB x1",
+      "params": {
+        "acks": -1,
+        "idempotent": false,
+        "messages": 300000,
+        "producers": 1,
+        "topic": "t-rf3",
+        "value_bytes": 1024
+      },
+      "metrics": {
+        "ack_latency_max_ms": 2095.315,
+        "ack_latency_mean_ms": 992.8779550333333,
+        "ack_latency_p50_ms": 888.452,
+        "ack_latency_p90_ms": 1766.098,
+        "ack_latency_p99_ms": 1931.006,
+        "ack_latency_samples": 300000,
+        "failed": 0,
+        "mb_per_sec": 30.85930680472722,
+        "messages": 300000,
+        "msgs_per_sec": 30136.041801491425,
+        "seconds": 9.954857442
+      },
+      "loadavg_before": "3.09 4.19 3.39",
+      "loadavg_after": "3.31 4.20 3.41",
+      "notes": "ack latency is Send to acknowledgement and includes batching (linger 5 ms) and queueing behind a full buffer"
+    },
+    {
+      "scenario": "produce rf3 acks=all 1KiB x4",
+      "params": {
+        "acks": -1,
+        "idempotent": false,
+        "messages": 300000,
+        "producers": 4,
+        "topic": "t-rf3",
+        "value_bytes": 1024
+      },
+      "metrics": {
+        "ack_latency_max_ms": 4971.52,
+        "ack_latency_mean_ms": 2635.8157854666665,
+        "ack_latency_p50_ms": 2613.659,
+        "ack_latency_p90_ms": 4311.341,
+        "ack_latency_p99_ms": 4803.686,
+        "ack_latency_samples": 300000,
+        "failed": 0,
+        "mb_per_sec": 37.07395160157744,
+        "messages": 300000,
+        "msgs_per_sec": 36205.03086091547,
+        "seconds": 8.286141259
+      },
+      "loadavg_before": "3.31 4.20 3.41",
+      "loadavg_after": "3.78 4.27 3.44",
+      "notes": "ack latency is Send to acknowledgement and includes batching (linger 5 ms) and queueing behind a full buffer"
+    },
+    {
+      "scenario": "produce rf3 acks=all 100B x4",
+      "params": {
+        "acks": -1,
+        "idempotent": false,
+        "messages": 300000,
+        "producers": 4,
+        "topic": "t-rf3",
+        "value_bytes": 100
+      },
+      "metrics": {
+        "ack_latency_max_ms": 954.761,
+        "ack_latency_mean_ms": 468.69957480666665,
+        "ack_latency_p50_ms": 439.133,
+        "ack_latency_p90_ms": 848.793,
+        "ack_latency_p99_ms": 929.093,
+        "ack_latency_samples": 300000,
+        "failed": 0,
+        "mb_per_sec": 23.650556462866668,
+        "messages": 300000,
+        "msgs_per_sec": 236505.5646286667,
+        "seconds": 1.268469097
+      },
+      "loadavg_before": "3.78 4.27 3.44",
+      "loadavg_after": "3.78 4.27 3.44",
+      "notes": "ack latency is Send to acknowledgement and includes batching (linger 5 ms) and queueing behind a full buffer"
+    },
+    {
+      "scenario": "produce rf3 acks=all idem 1KiB x4",
+      "params": {
+        "acks": -1,
+        "idempotent": true,
+        "messages": 300000,
+        "producers": 4,
+        "topic": "t-rf3",
+        "value_bytes": 1024
+      },
+      "metrics": {
+        "ack_latency_max_ms": 4912.561,
+        "ack_latency_mean_ms": 2688.6873845433333,
+        "ack_latency_p50_ms": 2724.639,
+        "ack_latency_p90_ms": 4253.309,
+        "ack_latency_p99_ms": 4757.081,
+        "ack_latency_samples": 300000,
+        "failed": 0,
+        "mb_per_sec": 37.52191480442237,
+        "messages": 300000,
+        "msgs_per_sec": 36642.49492619373,
+        "seconds": 8.187215434
+      },
+      "loadavg_before": "3.78 4.27 3.44",
+      "loadavg_after": "4.59 4.43 3.50",
+      "notes": "ack latency is Send to acknowledgement and includes batching (linger 5 ms) and queueing behind a full buffer"
+    },
+    {
+      "scenario": "produce rf1 acks=all 1KiB x4",
+      "params": {
+        "acks": -1,
+        "idempotent": false,
+        "messages": 300000,
+        "producers": 4,
+        "topic": "t-rf1",
+        "value_bytes": 1024
+      },
+      "metrics": {
+        "ack_latency_max_ms": 1901.743,
+        "ack_latency_mean_ms": 1153.60900505,
+        "ack_latency_p50_ms": 1308.313,
+        "ack_latency_p90_ms": 1589.188,
+        "ack_latency_p99_ms": 1786.558,
+        "ack_latency_samples": 300000,
+        "failed": 0,
+        "mb_per_sec": 84.1321689853408,
+        "messages": 300000,
+        "msgs_per_sec": 82160.32127474686,
+        "seconds": 3.651397601
+      },
+      "loadavg_before": "4.59 4.43 3.50",
+      "loadavg_after": "4.94 4.50 3.53",
+      "notes": "ack latency is Send to acknowledgement and includes batching (linger 5 ms) and queueing behind a full buffer"
+    },
+    {
+      "scenario": "consume rf3 3 partitions",
+      "params": {
+        "one_consumer_per_partition": true,
+        "partitions": 3,
+        "topic": "t-rf3"
+      },
+      "metrics": {
+        "mb_per_sec": 277.16073091735836,
+        "messages": 1200000,
+        "msgs_per_sec": 347045.3879360079,
+        "seconds": 3.457760978
+      },
+      "loadavg_before": "4.94 4.50 3.53",
+      "loadavg_after": "4.94 4.50 3.53",
+      "notes": "reads a preloaded topic from offset 0; includes the first fetch round trips"
+    },
+    {
+      "scenario": "commit latency rf3 acks=all 1KiB",
+      "params": {
+        "acks": -1,
+        "in_flight": 1,
+        "messages": 3000,
+        "topic": "lat-rf3",
+        "value_bytes": 1024
+      },
+      "metrics": {
+        "commit_max_ms": 16.028,
+        "commit_mean_ms": 2.0114966666666665,
+        "commit_p50_ms": 1.941,
+        "commit_p90_ms": 2.235,
+        "commit_p99_ms": 3.209,
+        "commit_samples": 3000
+      },
+      "loadavg_before": "4.94 4.50 3.53",
+      "loadavg_after": "4.86 4.50 3.53"
+    },
+    {
+      "scenario": "commit latency rf1 acks=all 1KiB",
+      "params": {
+        "acks": -1,
+        "in_flight": 1,
+        "messages": 3000,
+        "topic": "lat-rf1",
+        "value_bytes": 1024
+      },
+      "metrics": {
+        "commit_max_ms": 23.894,
+        "commit_mean_ms": 1.6402603333333332,
+        "commit_p50_ms": 1.55,
+        "commit_p90_ms": 1.748,
+        "commit_p99_ms": 4.073,
+        "commit_samples": 3000
+      },
+      "loadavg_before": "4.86 4.50 3.53",
+      "loadavg_after": "4.71 4.47 3.53"
+    },
+    {
+      "scenario": "end to end latency rf3",
+      "params": {
+        "fetch_max_wait_ms": 50,
+        "interval_ms": 5,
+        "messages": 1500,
+        "topic": "e2e"
+      },
+      "metrics": {
+        "end_to_end_max_ms": 23.101,
+        "end_to_end_mean_ms": 2.22664,
+        "end_to_end_p50_ms": 2.073,
+        "end_to_end_p90_ms": 2.472,
+        "end_to_end_p99_ms": 5.026,
+        "end_to_end_samples": 1500
+      },
+      "loadavg_before": "4.71 4.47 3.53",
+      "loadavg_after": "4.62 4.46 3.53"
+    },
+    {
+      "scenario": "leader SIGKILL failover",
+      "params": {
+        "killed_broker": 2,
+        "signal": "SIGKILL",
+        "topic": "fail",
+        "writer": "one synchronous producer, acks=all, 2 ms pause between sends"
+      },
+      "metrics": {
+        "acks_total": 1573,
+        "kill_to_first_ack_after_ms": 630.509,
+        "last_ack_before_to_first_ack_after_ms": 632.6,
+        "max_ack_gap_ms": 632.6,
+        "restart_to_ready_ms": 844.391
+      },
+      "loadavg_before": "4.62 4.46 3.53",
+      "loadavg_after": "4.22 4.37 3.52",
+      "notes": "gap of acknowledged writes seen by one producer after the leader of the partition was killed, and the restart time of the killed broker"
+    },
+    {
+      "scenario": "restart all brokers after SIGKILL",
+      "params": {
+        "signal": "SIGKILL to all brokers",
+        "topic": "t-rf3"
+      },
+      "metrics": {
+        "all_brokers_ready_ms": 1048.577,
+        "data_dir_bytes_total": 3320092512,
+        "first_fetch_ms": 1993.193
+      },
+      "loadavg_before": "4.22 4.37 3.52",
+      "loadavg_after": "4.22 4.37 3.52",
+      "notes": "data_dir_bytes_total is the size of all three brokers' data directories (replicas, Raft logs and snapshots)"
+    }
+  ]
+}

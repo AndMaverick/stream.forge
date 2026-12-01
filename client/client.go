@@ -368,6 +368,20 @@ func (c *Client) Metadata(ctx context.Context, topics ...string) (*Metadata, err
 	if err != nil {
 		return nil, err
 	}
+	return c.absorb(b)
+}
+
+// metadataAt asks one specific broker.
+func (c *Client) metadataAt(ctx context.Context, addr string, topics ...string) (*Metadata, error) {
+	b, err := c.callAddr(ctx, addr, wire.APIMetadata, wire.EncodeMetadataReq(topics))
+	if err != nil {
+		return nil, err
+	}
+	return c.absorb(b)
+}
+
+// absorb decodes a metadata response and updates the broker table and the topic cache.
+func (c *Client) absorb(b []byte) (*Metadata, error) {
 	m, err := wire.DecodeMetadataResp(b)
 	if err != nil {
 		return nil, err
@@ -581,6 +595,16 @@ func (c *Client) topicMeta(ctx context.Context, topic string, fresh bool) (*clus
 	}
 	for i := range nm.Topics {
 		if nm.Topics[i].Name == topic {
+			if nm.Topics[i].Err == cluster.ErrUnknownTopic {
+				// Any broker may answer metadata, and a follower of the metadata group
+				// can be a moment behind a topic that was just created. The controller
+				// has the committed state: ask it before concluding that the topic
+				// does not exist, so that a topic created through this client or any
+				// other is visible immediately after the creation was acknowledged.
+				if t := c.askController(ctx, nm.Controller, topic); t != nil {
+					return t, nil
+				}
+			}
 			if nm.Topics[i].Err != cluster.ErrNone {
 				return nil, &Error{Code: nm.Topics[i].Err, Op: "metadata " + topic}
 			}
@@ -588,6 +612,28 @@ func (c *Client) topicMeta(ctx context.Context, topic string, fresh bool) (*clus
 		}
 	}
 	return nil, &Error{Code: cluster.ErrUnknownTopic, Op: "metadata " + topic}
+}
+
+// askController returns the topic's metadata as the controller reports it, or
+// nil when the controller is unknown, unreachable or also does not know the topic.
+func (c *Client) askController(ctx context.Context, controller int32, topic string) *cluster.TopicInfo {
+	if controller <= 0 {
+		return nil
+	}
+	addr, ok := c.brokerAddr(controller)
+	if !ok {
+		return nil
+	}
+	m, err := c.metadataAt(ctx, addr, topic)
+	if err != nil {
+		return nil
+	}
+	for i := range m.Topics {
+		if m.Topics[i].Name == topic && m.Topics[i].Err == cluster.ErrNone {
+			return &m.Topics[i]
+		}
+	}
+	return nil
 }
 
 // leaderAddr resolves the address of the broker leading a partition.

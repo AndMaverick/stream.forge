@@ -1,13 +1,16 @@
 package client
 
 import (
+	"bufio"
 	"context"
 	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"streamforge/internal/cluster"
 	"streamforge/internal/node"
+	"streamforge/internal/wire"
 )
 
 // The broker answers out_of_order_sequence when it no longer agrees with the
@@ -70,4 +73,95 @@ func asError(err error, target **Error) bool {
 		err = u.Unwrap()
 	}
 	return false
+}
+
+// fakeMetadataBroker answers every Metadata request with resp (the Controller and
+// Brokers fields are filled in by the caller) after a real handshake.
+func fakeMetadataBroker(t *testing.T, id int32, resp func() cluster.MetadataResp) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		for {
+			conn, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				br := bufio.NewReader(conn)
+				if _, err := wire.ServerHandshake(conn, br, nil, id, 5*time.Second); err != nil {
+					return
+				}
+				for {
+					p, err := wire.ReadFrame(br, 1<<20)
+					if err != nil {
+						return
+					}
+					api, corr, _, err := wire.DecodeRequest(p)
+					if err != nil || api != wire.APIMetadata {
+						return
+					}
+					if err := wire.WriteFrame(conn, wire.EncodeResponse(corr, wire.EncodeMetadataResp(resp()))); err != nil {
+						return
+					}
+				}
+			}()
+		}
+	}()
+	return l.Addr().String()
+}
+
+// Any broker may answer a metadata request, and a follower of the metadata group
+// can be a moment behind a topic that the controller has just created. The client
+// must ask the controller before it concludes that the topic does not exist.
+func TestUnknownTopicIsConfirmedWithTheController(t *testing.T) {
+	var controllerAsked, laggingAsked int32
+	var addrs [3]string
+	brokers := func() []cluster.BrokerInfo {
+		return []cluster.BrokerInfo{{ID: 1, Addr: addrs[1], Alive: true}, {ID: 2, Addr: addrs[2], Alive: true}}
+	}
+	addrs[1] = fakeMetadataBroker(t, 1, func() cluster.MetadataResp { // lagging follower
+		atomic.AddInt32(&laggingAsked, 1)
+		return cluster.MetadataResp{Controller: 2, Brokers: brokers(),
+			Topics: []cluster.TopicInfo{{Name: "fresh", Err: cluster.ErrUnknownTopic}}}
+	})
+	addrs[2] = fakeMetadataBroker(t, 2, func() cluster.MetadataResp { // controller
+		atomic.AddInt32(&controllerAsked, 1)
+		return cluster.MetadataResp{Controller: 2, Brokers: brokers(),
+			Topics: []cluster.TopicInfo{{Name: "fresh", Partitions: []cluster.PartitionInfo{{ID: 0, Leader: 2, Replicas: []int32{1, 2}}}}}}
+	})
+	c, err := New(Config{Brokers: []string{addrs[1]}}) // the only seed is the lagging follower
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	n, err := c.PartitionCount(ctx, "fresh")
+	if err != nil || n != 1 {
+		t.Fatalf("PartitionCount = %d, %v; want 1 from the controller", n, err)
+	}
+	if atomic.LoadInt32(&laggingAsked) == 0 || atomic.LoadInt32(&controllerAsked) == 0 {
+		t.Fatalf("lagging asked %d, controller asked %d", laggingAsked, controllerAsked)
+	}
+	// A topic that the controller also does not know is still reported as unknown.
+	addrs[2] = fakeMetadataBroker(t, 2, func() cluster.MetadataResp {
+		return cluster.MetadataResp{Controller: 2, Brokers: brokers(),
+			Topics: []cluster.TopicInfo{{Name: "ghost", Err: cluster.ErrUnknownTopic}}}
+	})
+	addrs[1] = fakeMetadataBroker(t, 1, func() cluster.MetadataResp {
+		return cluster.MetadataResp{Controller: 2, Brokers: brokers(),
+			Topics: []cluster.TopicInfo{{Name: "ghost", Err: cluster.ErrUnknownTopic}}}
+	})
+	c2, _ := New(Config{Brokers: []string{addrs[1]}})
+	defer c2.Close()
+	_, err = c2.PartitionCount(ctx, "ghost")
+	var e *Error
+	if err == nil || !asError(err, &e) || e.Code != cluster.ErrUnknownTopic {
+		t.Fatalf("ghost topic: got %v, want unknown_topic", err)
+	}
 }

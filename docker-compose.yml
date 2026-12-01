@@ -2,6 +2,7 @@
 # Not a production topology: one host is one failure domain.
 #
 #   mkdir -p secrets && cp deploy/auth.example.json secrets/auth.json   # then edit the secrets
+#   printf '%s' '<the admin secret from auth.json>' > secrets/admin.secret   # used by the sfctl service
 #   docker compose up --build
 #   docker compose run --rm sfctl topics create orders -partitions 3 -rf 3
 #

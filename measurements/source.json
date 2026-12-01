@@ -1,0 +1,336 @@
+{
+  "source": {
+    "files": 43,
+    "lines": 16987,
+    "code_lines": 14647,
+    "functions": 213,
+    "methods": 593,
+    "types": 198
+  },
+  "test": {
+    "files": 24,
+    "lines": 8256,
+    "code_lines": 7680,
+    "functions": 272,
+    "methods": 33,
+    "types": 14,
+    "test_functions": 188,
+    "fuzz_targets": 6
+  },
+  "packages": 20,
+  "per_package_source": {
+    "bench/sfbench": {
+      "files": 1,
+      "lines": 541,
+      "code_lines": 498,
+      "functions": 7,
+      "methods": 8,
+      "types": 4
+    },
+    "client": {
+      "files": 3,
+      "lines": 2027,
+      "code_lines": 1731,
+      "functions": 5,
+      "methods": 80,
+      "types": 25
+    },
+    "cmd/sfctl": {
+      "files": 1,
+      "lines": 684,
+      "code_lines": 647,
+      "functions": 5,
+      "methods": 15,
+      "types": 2
+    },
+    "cmd/streamforged": {
+      "files": 1,
+      "lines": 240,
+      "code_lines": 215,
+      "functions": 9,
+      "methods": 0,
+      "types": 0
+    },
+    "internal/cluster": {
+      "files": 6,
+      "lines": 3003,
+      "code_lines": 2638,
+      "functions": 25,
+      "methods": 107,
+      "types": 43
+    },
+    "internal/codec": {
+      "files": 1,
+      "lines": 173,
+      "code_lines": 131,
+      "functions": 1,
+      "methods": 26,
+      "types": 2
+    },
+    "internal/node": {
+      "files": 4,
+      "lines": 1016,
+      "code_lines": 917,
+      "functions": 6,
+      "methods": 26,
+      "types": 7
+    },
+    "internal/proctest": {
+      "files": 1,
+      "lines": 345,
+      "code_lines": 297,
+      "functions": 5,
+      "methods": 13,
+      "types": 2
+    },
+    "internal/raft": {
+      "files": 3,
+      "lines": 1612,
+      "code_lines": 1395,
+      "functions": 11,
+      "methods": 81,
+      "types": 18
+    },
+    "internal/record": {
+      "files": 1,
+      "lines": 498,
+      "code_lines": 408,
+      "functions": 11,
+      "methods": 8,
+      "types": 6
+    },
+    "internal/resource": {
+      "files": 1,
+      "lines": 231,
+      "code_lines": 176,
+      "functions": 3,
+      "methods": 14,
+      "types": 5
+    },
+    "internal/seglog": {
+      "files": 2,
+      "lines": 1184,
+      "code_lines": 1036,
+      "functions": 13,
+      "methods": 35,
+      "types": 10
+    },
+    "internal/sim": {
+      "files": 4,
+      "lines": 2157,
+      "code_lines": 1884,
+      "functions": 10,
+      "methods": 75,
+      "types": 20
+    },
+    "internal/simnet": {
+      "files": 1,
+      "lines": 212,
+      "code_lines": 161,
+      "functions": 1,
+      "methods": 22,
+      "types": 5
+    },
+    "internal/tlsutil": {
+      "files": 1,
+      "lines": 68,
+      "code_lines": 56,
+      "functions": 3,
+      "methods": 0,
+      "types": 0
+    },
+    "internal/vfs": {
+      "files": 3,
+      "lines": 583,
+      "code_lines": 489,
+      "functions": 6,
+      "methods": 38,
+      "types": 8
+    },
+    "internal/wire": {
+      "files": 3,
+      "lines": 1035,
+      "code_lines": 864,
+      "functions": 71,
+      "methods": 2,
+      "types": 12
+    },
+    "streams": {
+      "files": 5,
+      "lines": 1215,
+      "code_lines": 954,
+      "functions": 18,
+      "methods": 43,
+      "types": 27
+    },
+    "tools/measure": {
+      "files": 1,
+      "lines": 163,
+      "code_lines": 150,
+      "functions": 3,
+      "methods": 0,
+      "types": 2
+    }
+  },
+  "per_package_test": {
+    "client": {
+      "files": 2,
+      "lines": 1008,
+      "code_lines": 934,
+      "functions": 27,
+      "methods": 3,
+      "types": 2,
+      "test_functions": 18
+    },
+    "cmd/sfctl": {
+      "files": 1,
+      "lines": 246,
+      "code_lines": 231,
+      "functions": 9,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 5
+    },
+    "cmd/streamforged": {
+      "files": 1,
+      "lines": 169,
+      "code_lines": 159,
+      "functions": 7,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 5
+    },
+    "internal/cluster": {
+      "files": 4,
+      "lines": 1809,
+      "code_lines": 1683,
+      "functions": 55,
+      "methods": 7,
+      "types": 2,
+      "test_functions": 41,
+      "fuzz_targets": 1
+    },
+    "internal/codec": {
+      "files": 1,
+      "lines": 121,
+      "code_lines": 113,
+      "functions": 7,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 6,
+      "fuzz_targets": 1
+    },
+    "internal/node": {
+      "files": 1,
+      "lines": 672,
+      "code_lines": 625,
+      "functions": 19,
+      "methods": 4,
+      "types": 1,
+      "test_functions": 10
+    },
+    "internal/raft": {
+      "files": 2,
+      "lines": 975,
+      "code_lines": 899,
+      "functions": 26,
+      "methods": 17,
+      "types": 5,
+      "test_functions": 16,
+      "fuzz_targets": 1
+    },
+    "internal/record": {
+      "files": 1,
+      "lines": 169,
+      "code_lines": 153,
+      "functions": 11,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 9,
+      "fuzz_targets": 1
+    },
+    "internal/resource": {
+      "files": 1,
+      "lines": 108,
+      "code_lines": 102,
+      "functions": 5,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 5
+    },
+    "internal/seglog": {
+      "files": 1,
+      "lines": 608,
+      "code_lines": 576,
+      "functions": 20,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 15,
+      "fuzz_targets": 1
+    },
+    "internal/sim": {
+      "files": 1,
+      "lines": 147,
+      "code_lines": 131,
+      "functions": 12,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 8
+    },
+    "internal/simnet": {
+      "files": 1,
+      "lines": 170,
+      "code_lines": 160,
+      "functions": 8,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 6
+    },
+    "internal/tlsutil": {
+      "files": 1,
+      "lines": 102,
+      "code_lines": 97,
+      "functions": 4,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 3
+    },
+    "internal/vfs": {
+      "files": 1,
+      "lines": 155,
+      "code_lines": 146,
+      "functions": 8,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 8
+    },
+    "internal/wire": {
+      "files": 1,
+      "lines": 417,
+      "code_lines": 397,
+      "functions": 11,
+      "methods": 0,
+      "types": 0,
+      "test_functions": 8,
+      "fuzz_targets": 1
+    },
+    "streams": {
+      "files": 2,
+      "lines": 846,
+      "code_lines": 785,
+      "functions": 30,
+      "methods": 1,
+      "types": 3,
+      "test_functions": 20
+    },
+    "test/e2e": {
+      "files": 2,
+      "lines": 534,
+      "code_lines": 489,
+      "functions": 13,
+      "methods": 1,
+      "types": 1,
+      "test_functions": 5
+    }
+  }
+}

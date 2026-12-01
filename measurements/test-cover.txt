@@ -1,0 +1,20 @@
+	streamforge/bench/sfbench		coverage: 0.0% of statements
+ok  	streamforge/client	22.528s	coverage: 86.7% of statements
+ok  	streamforge/cmd/sfctl	2.833s	coverage: 85.6% of statements
+ok  	streamforge/cmd/streamforged	0.319s	coverage: 94.1% of statements
+ok  	streamforge/internal/cluster	0.105s	coverage: 84.1% of statements
+ok  	streamforge/internal/codec	0.004s	coverage: 97.4% of statements
+ok  	streamforge/internal/node	21.590s	coverage: 81.7% of statements
+	streamforge/internal/proctest		coverage: 0.0% of statements
+ok  	streamforge/internal/raft	1.462s	coverage: 84.9% of statements
+ok  	streamforge/internal/record	0.030s	coverage: 83.0% of statements
+ok  	streamforge/internal/resource	0.005s	coverage: 88.0% of statements
+ok  	streamforge/internal/seglog	5.859s	coverage: 79.0% of statements
+ok  	streamforge/internal/sim	14.173s	coverage: 86.8% of statements
+ok  	streamforge/internal/simnet	0.003s	coverage: 100.0% of statements
+ok  	streamforge/internal/tlsutil	0.006s	coverage: 96.9% of statements
+ok  	streamforge/internal/vfs	0.006s	coverage: 70.1% of statements
+ok  	streamforge/internal/wire	2.159s	coverage: 97.2% of statements
+ok  	streamforge/streams	10.051s	coverage: 88.8% of statements
+ok  	streamforge/test/e2e	17.748s	coverage: [no statements]
+	streamforge/tools/measure		coverage: 0.0% of statements

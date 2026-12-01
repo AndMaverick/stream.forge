@@ -1,59 +1,58 @@
 # stream.forge status checkpoint
 
-Newly developed software, Go standard library only (go 1.24, no third-party modules). Private repository. This file records the state of the tree at a stopping point. Nothing here is a claim of production use.
+Newly developed software, Go standard library only (go 1.24, no third-party modules). Private repository, proprietary. This file records the state of the tree at a stopping point. Nothing here is a claim of production use; there has been none.
 
-## Measured at this commit
+## Measured at this commit (2026-12-02, `tools/measure.sh`)
 
-- Tests: 130 top-level test functions plus 6 fuzz targets (seed corpus only in the normal run), 0 failing (`go test -p 1 -count=1 ./...`, about 70 s wall time on 2 CPUs). `go vet ./...` and `gofmt -l .` are clean. No em dash in any file.
-- Test functions per package: cluster 39, raft 16, seglog 15, node 10, record 9, sim 8, vfs 8, wire 8, codec 6, simnet 6, resource 5, client 0 (see partial).
-- Line coverage (`go test -cover`): cluster 84.0%, codec 97.4%, node 81.7%, raft 84.9%, record 83.0%, resource 88.0%, seglog 79.0%, sim 86.8%, simnet 100%, vfs 70.1%, wire 97.2%. The `client` package has no tests of its own; it is exercised only through `internal/node` tests, and its coverage is unmeasured. Branch coverage: unmeasured.
-- Race detector: not run. Benchmarks: none run, no numbers exist. Docker and CI files: not written. Fuzz runs beyond seed corpora: not repeated since the earlier 15 s runs of `record.FuzzDecode` and `seglog.FuzzOpenArbitrarySegment`; `wire.FuzzDecoders` seed corpus only.
+- Source: 43 files, 16,987 lines (14,647 code lines), 213 functions, 593 methods, 198 types, in 20 packages (includes `bench/sfbench` and `tools/measure`).
+- Tests: 24 files, 8,256 lines (7,680 code lines), 188 test functions and 6 fuzz targets. All packages pass with `go test -p 1 -count=1 ./...`. `go build`, `go vet`, `gofmt -l` clean. No em dash in any file. `go.mod` has no dependencies.
+- Statement coverage (`go test -cover`): client 86.7, cmd/sfctl 85.6, cmd/streamforged 94.1, cluster 84.1, codec 97.4, node 81.7, raft 84.9, record 83.0, resource 88.0, seglog 79.0, sim 86.8, simnet 100, tlsutil 96.9, vfs 70.1, wire 97.2, streams 88.8. The end-to-end package has no statements of its own (real processes). Branch coverage: not measured (toolchain does not report it).
+- Race detector after the final change: client, streams, cluster, node, e2e (race-instrumented daemons) and cmd all pass, no data race. An earlier whole-tree race run found none; the whole tree was not re-run after the last change.
+- Fuzz, 15 s each: six targets, 465k to 1.1M executions each, no crash. Short runs only.
+- Flakiness: e2e passed 3 of 3 consecutive runs after the last fix; no larger repetition made.
+- Benchmarks (single 300,000 message run, 3 broker processes on 2 shared vCPUs, load 3 to 5, fsync before ack): produce rf3 acks=all 1 KiB 30k msg/s (1 producer), 36k (4 producers); 100 B x4 236k msg/s; consume 347k msg/s; commit latency p50 1.94 ms, p99 3.21 ms; end to end p50 2.07 ms; leader SIGKILL first acked write after 631 ms; whole cluster SIGKILL restart ready in 1,049 ms, first fetch 1,993 ms. Details and the 60k run: docs/BENCHMARKS.md, `bench/results/`.
 
-## Implemented and verified by tests
+## Implemented and verified
 
-- `internal/vfs`, `internal/record`, `internal/seglog`, `internal/raft`, `internal/simnet`, `internal/resource`, `internal/codec`: as before, now with direct tests.
-- `internal/cluster`: broker core with replicated metadata group and per-partition Raft groups. Directed tests cover produce validation and acks, idempotence, long-poll fetch, list offsets, topic creation errors, rate limit, load shedding, group lifecycle, fencing and expiry, reassignment, snapshot catch-up, disk full, corruption and repair, retention and compaction, restart recovery.
-- `internal/sim`: deterministic cluster simulation with workloads (plain and idempotent producers, readers, group consumers), a global invariant checker (no acknowledged record lost, no divergence, offsets and terms monotonic, group fencing, assignment validity, delivery claims), a seeded nemesis (crash with torn writes, partitions, loss, duplication, delay, clock skew, disk full, segment corruption, reassignment, consumer kill and pause), operator repair, and a determinism test (same seed, same trace digest). `SF_SIM_SEEDS` raises the seed count.
-- `internal/wire`: length-prefixed frames, HMAC-SHA256 challenge-response with mutual proof, per-user ACLs with prefix patterns, all request and response codecs with truncation and trailing-byte rejection, fuzz target.
-- `internal/node`: TCP server and peer transport over a single-threaded event loop, optional TLS, ACL enforcement per API, slow-client disconnect, malformed-traffic rejection, refusal to start without auth unless anonymous mode is explicit, HTTP `/healthz`, `/readyz`, `/metrics`, graceful stop. Tests run real TCP clusters of 1 and 3 brokers (auth, ACL denial, TLS with a generated certificate, failover of a partition leader while producing, restart recovery, consumer group split and rejoin, slow client, HTTP endpoints).
+- Storage, Raft, broker core, deterministic simulation, wire protocol and auth, node server (as in earlier rounds, still passing).
+- `cmd/streamforged` daemon and `cmd/sfctl` admin CLI, `internal/tlsutil`, tested.
+- `client/` with dedicated tests: proxy fault injection, retry and idempotence, buffer limits, delivery timeout, groups, seek and pause, topic metadata cache, controller confirmation of unknown topics.
+- `streams/`: tumbling, sliding and session windows, aggregation, watermarks with idle handling, late events and dead letter topic, checkpointed runner with restore, replay and backpressure. Single instance per job.
+- Real process tests (`test/e2e`, `internal/proctest`): SIGKILL of a leader mid-write, SIGKILL of the whole cluster, rolling SIGKILL, graceful SIGTERM, and the full producer to 3 process cluster to consumer path, verifying every acknowledged record.
+- Packaging and docs: Dockerfile, docker-compose.yml, systemd unit, CI workflow, CycloneDX SBOM, NOTICE.md, README, CHANGELOG, DOSSIER.md, docs/ (ARCHITECTURE, PROTOCOL, ON_DISK_FORMAT, API, DEPLOYMENT, OPERATIONS, TROUBLESHOOTING, SECURITY, LIMITATIONS, DEVELOPMENT, TESTING, BENCHMARKS, adr/0001 to 0010).
 
-## Defects found and fixed (each with a regression test or permanent invariant)
+## Defects found and fixed this round (each with a regression test)
 
-Raft conf-change replay by a joining replica; batch CRC not covering the base offset; reassignment orphaning a partition mid-flight; degraded replica thrashing leadership; dormant segment corruption (now scrubbed); `OffsetForTime` missing batches after the last sparse index entry; a restarted or lagging broker answering `unknown_topic` from stale metadata (now `unavailable` until its metadata copy is current).
+Lost `acks=leader` acknowledgement on a single replica; fresh broker answering final `unknown_topic`; read-after-create `unknown_topic` from a lagging metadata follower (client now asks the controller); per-batch metadata fetches in the client; a wall-clock limit in the slow-client test; streams watermark and checkpoint offset errors. Earlier rounds are listed in DOSSIER.md.
 
-## Partial
+## Not verified or not done
 
-- `client/`: admin (create topic, reassign, status, ping, metadata, list offsets), producer (per-partition batching, linger, flate compression, retries with fixed bytes, idempotence with producer id and sequences, buffer limit with block or reject, flush, close) and consumer (standalone and group, heartbeat, rejoin on generation change, committed or StartFrom start, pause and resume, seek, commit, offset reset). It compiles and works in the node tests, but has no dedicated unit tests, no consumer rebalance listener tests, and no test of retry exhaustion or out-of-order-sequence recovery.
-
-## Not started
-
-`cmd/streamforged` and `cmd/sfctl` binaries (the node package is complete; there is no main yet), real SIGKILL process test, `streams/` library, race detector runs, `bench/` and `tools/measure`, Dockerfile, docker-compose, CI workflow, NOTICE.md, dependency inventory, all documents (README, ARCHITECTURE, DEVELOPMENT, OPERATIONS, SECURITY, TESTING, BENCHMARKS, LIMITATIONS, CHANGELOG, ADRs, protocol and on-disk format docs), DOSSIER.md.
+- Docker image never built (no Docker daemon here); `docker compose config` parses. CI workflow YAML validated but never run on a CI service.
+- `tools/localcluster.sh` is written but was not run end to end; the README 3-broker quick start is therefore not verified through that script (the single broker quick start was verified by hand).
+- Simulation with more than the default seeds not run this round. Merged coverage (`COVER_MERGED=1`) not run. No static analysis beyond `go vet`. No external security review. Benchmarks are single runs.
+- `measurements/` holds the output of the last `tools/measure.sh` run.
 
 ## Known gaps and risks
 
-- No exactly-once claim anywhere. Idempotent producers dedupe a retried batch only while the broker holds that producer's state (it keeps the last batch per producer per partition) and the producer process lives.
-- Raft sync policy is always fsync-before-send; there is no unsafe fast mode.
-- Metadata group membership is the static broker list; adding brokers is not implemented. Topic deletion and producer-state expiry are not implemented.
-- Repair of a corrupted replica is an operator action (reassign away and back).
-- Node tests use wall-clock timing and may be slow or flaky on a heavily loaded machine; no repeated-run flakiness measurement has been made.
+- No exactly-once claim. Idempotence is bounded by broker producer state and producer process life.
+- Metadata membership is the static broker list; no topic deletion; no producer state expiry. Repair of a corrupted replica is an operator action.
+- Server tests use wall-clock timing and are slow on a loaded machine.
 
 ## Next steps in order
 
-1. `cmd/streamforged` (flags and config, auth file, TLS files, slog JSON logs, SIGTERM graceful stop; refuse to start without auth unless an explicit insecure flag is given) and `cmd/sfctl` (topics, produce, consume, groups, offsets, reassign, status).
-2. Unit tests for `client/` (retry, idempotent recovery, buffer limits, consumer rebalance and seek); integration test that builds the binary and SIGKILLs a broker mid-write, then checks every acknowledged record.
-3. `streams/`: filter and map, event and processing time, tumbling, sliding and session windows, watermarks, late events, checkpointed state, joins, dead letter, replay.
-4. `go test -race -p 1 ./...`; `bench/` harness with results JSON including the environment; `tools/measure`; a script automating the manual mutation checks.
-5. Documents, ADRs, NOTICE.md, Dockerfile, docker-compose.yml, CI workflow, dependency inventory, DOSSIER.md.
+1. Run `tools/localcluster.sh up` and follow the README quick start end to end; fix any discrepancy; add the `secrets/admin.secret` note to the compose file.
+2. Build the Docker image and run the compose stack where a Docker daemon exists.
+3. `SF_SIM_SEEDS=200 go test -p 1 ./internal/sim`; a full `go test -race -p 1 ./...`; longer fuzz runs; a repeat of the e2e package 20 times to measure flakiness.
+4. Repeat the benchmarks on a quiet machine and record repeat runs.
 
 ## How to run
 
 ```
 go build ./... && go vet ./...
-go test -p 1 -count=1 ./...                     # full suite
-go test -p 1 -count=1 ./internal/node           # real TCP clusters
-SF_SIM_SEEDS=200 go test -p 1 ./internal/sim    # more simulation seeds
-go test -cover ./internal/...                   # line coverage
-go test -run xxx -fuzz FuzzDecoders -fuzztime 15s ./internal/wire
+go test -p 1 -count=1 ./...                      # full suite (several minutes, starts real processes)
+go test -race -p 1 -count=1 ./client ./streams ./test/e2e
+SF_SIM_SEEDS=200 go test -p 1 ./internal/sim
+tools/measure.sh                                 # all numbers above, into measurements/
+go run ./bench/sfbench -messages 300000 -out bench/results/my-run.json
+go test ./internal/wire -run '^$' -fuzz FuzzDecoders -fuzztime 15s
 ```
-
-A failing simulation is reproduced by its seed. The simulator is `internal/sim` (`sim.NewWorld`, `Scenario.Run`).

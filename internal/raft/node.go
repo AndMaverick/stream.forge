@@ -402,10 +402,15 @@ func (n *Node) applyConfEntry(e Entry) {
 }
 
 func (n *Node) bcastAppend() {
+	ids := make([]ID, 0, len(n.prog))
 	for id := range n.prog {
 		if id != n.id {
-			n.sendAppend(id, false)
+			ids = append(ids, id)
 		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	for _, id := range ids {
+		n.sendAppend(id, false)
 	}
 }
 

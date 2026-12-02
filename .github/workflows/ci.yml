@@ -3,6 +3,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,8 +21,9 @@ jobs:
           test -z "$(gofmt -l .)"
       - name: No dependencies, no em dash
         run: |
-          ! grep -q '^require' go.mod
-          ! grep -rIl $'\xe2\x80\x94' --exclude-dir=.git .
+          # "! cmd" does not stop a script run with -e, so test explicitly.
+          if grep -q '^require' go.mod; then echo 'go.mod has a dependency'; exit 1; fi
+          if grep -rIl $'\xe2\x80\x94' --exclude-dir=.git .; then echo 'em dash found in the files above'; exit 1; fi
       - name: Tests, one package at a time because they start servers and processes
         run: go test -p 1 -count=1 -timeout 20m ./...
       - name: Race detector

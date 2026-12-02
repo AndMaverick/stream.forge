@@ -1,7 +1,8 @@
-// Package localcluster tests tools/localcluster.sh: the script must report a
+// Package scripts tests the shell tools in tools/. localcluster.sh must report a
 // cluster as ready only when every broker answered its readiness check, and must
 // fail, loudly and without leaving brokers behind, in every other case.
-package localcluster
+// measure.sh must exit nonzero whenever go test does.
+package scripts
 
 import (
 	"bytes"
@@ -352,5 +353,54 @@ func TestReadmeThreeBrokerQuickStart(t *testing.T) {
 	must("", "lag", "-group", "g1", "-topic", "orders")
 	if r := runScript(t, env, "stop"); r.code != 0 {
 		t.Fatalf("stop:\n%s", r)
+	}
+}
+
+// measure.sh decides its exit status from the exit status of go test, not from
+// whether the output happens to contain a FAIL line. The stand-in go below fails
+// a test run the way a bad flag or a go.mod problem does: nonzero, no FAIL line.
+func TestMeasureFailsWhenGoTestFailsWithoutAFailLine(t *testing.T) {
+	need(t)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fake := "#!/bin/sh\ncase \"$1\" in test) echo 'go: updates to go.mod needed'; exit 1;; esac\nexit 0\n"
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p, err := filepath.Abs("../../tools/measure.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", p)
+	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "MEASURE_OUT="+filepath.Join(dir, "out"))
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("measure.sh exited 0 although go test failed:\n%s", out)
+	}
+}
+
+// `docker compose run sfctl <args>` replaces the service's command, so the
+// credentials must be in the entrypoint or the documented example runs
+// unauthenticated. Docker is not available in the test environment; this checks
+// the file text only.
+func TestComposeKeepsSfctlCredentialsOutOfTheCommand(t *testing.T) {
+	b, err := os.ReadFile("../../docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	i := strings.Index(text, "\n  sfctl:")
+	if i < 0 {
+		t.Fatal("no sfctl service")
+	}
+	svc := text[i:]
+	if !strings.Contains(svc, `entrypoint: ["/usr/local/bin/sfctl", "-secret-file", "/secrets/admin.secret"]`) {
+		t.Fatal("the sfctl service must pass -secret-file in its entrypoint")
+	}
+	if strings.Contains(svc, `command: ["-secret-file"`) {
+		t.Fatal("-secret-file in command is lost when the command is overridden")
 	}
 }

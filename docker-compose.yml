@@ -39,12 +39,15 @@ services:
   sfctl:
     image: streamforge:dev
     profiles: ["tools"]
-    entrypoint: ["/usr/local/bin/sfctl"]
+    # The credentials are part of the entrypoint, not of the command: `docker
+    # compose run sfctl topics create ...` replaces the command, and a secret
+    # file given there would be lost, leaving every call unauthenticated.
+    entrypoint: ["/usr/local/bin/sfctl", "-secret-file", "/secrets/admin.secret"]
     environment:
       SF_BROKERS: "broker1:9092,broker2:9092,broker3:9092"
       SF_USER: admin
     volumes: ["./secrets:/secrets:ro"]
-    command: ["-secret-file", "/secrets/admin.secret", "metadata"]
+    command: ["metadata"]
 
 volumes:
   broker1:

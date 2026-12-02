@@ -42,6 +42,12 @@ header a uvarint key length, the key bytes and a length-prefixed value. A nil
 value is a tombstone. The reader rejects a record count larger than the payload,
 offset deltas outside `0..lastOffsetDelta`, and trailing bytes.
 
+The checksum covered bytes 16 to the end of the batch until commit cad5f90, which
+extended it to every byte except the checksum field (the base offset was previously
+unprotected). The magic byte stayed 1, so a batch written before that commit is
+reported as corrupt by the current reader. See docs/EVOLUTION.md section 5.2 and
+`tools/compatcheck.sh`.
+
 ## Segment index
 
 A sparse index in 16-byte entries: `relative offset u32`, `file position u32`,

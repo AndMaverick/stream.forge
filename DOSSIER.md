@@ -135,6 +135,16 @@ on 2026-12-02 that is part of the same history (`git log` lists every commit).
 The software was developed for and is owned by AndMaverick LLC. There has been no
 deployment, no customer or user, and no production use.
 
+## 10a. Evolution index and compatibility check
+
+docs/EVOLUTION.md indexes every documented defect with its fixing commit, files and
+regression tests, the architectural changes visible in `git log`, the unresolved
+problems kept on purpose, and the reproduction commands. `tools/compatcheck.sh`
+opens a segment log written by the first commit of `internal/seglog` (ba60d5f) with
+the current code: it is rejected, because the checksum coverage changed in cad5f90
+with the format version unchanged (recorded in docs/EVOLUTION.md, section 5.2, and
+docs/ON_DISK_FORMAT.md). No deployment ever held data in the earlier layout.
+
 ## 11. Known limitations and remaining work
 
 The full list is docs/LIMITATIONS.md. In short: no exactly-once delivery (at least once,

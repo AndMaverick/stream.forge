@@ -103,4 +103,5 @@ A windowed job example is in docs/API.md and `streams/runner_test.go`.
 | docs/TESTING.md, docs/BENCHMARKS.md | what was tested and measured, with numbers and conditions |
 | docs/LIMITATIONS.md | what it does not do |
 | docs/DEVELOPMENT.md, docs/adr/ | working on it; design decisions |
+| docs/EVOLUTION.md | defect and correction index with commits and tests, architectural changes, unresolved problems, reproduction commands |
 | DOSSIER.md, STATUS.md, CHANGELOG.md, NOTICE.md | technical dossier, state of the tree, history, notices |

@@ -12,6 +12,12 @@ Newly developed software, Go standard library only (go 1.24, no third-party modu
 - Flakiness: e2e passed 3 of 3 consecutive runs after the last fix; no larger repetition made.
 - Benchmarks (single 300,000 message run, 3 broker processes on 2 shared vCPUs, load 3 to 5, fsync before ack): produce rf3 acks=all 1 KiB 30k msg/s (1 producer), 36k (4 producers); 100 B x4 236k msg/s; consume 347k msg/s; commit latency p50 1.94 ms, p99 3.21 ms; end to end p50 2.07 ms; leader SIGKILL first acked write after 631 ms; whole cluster SIGKILL restart ready in 1,049 ms, first fetch 1,993 ms. Details and the 60k run: docs/BENCHMARKS.md, `bench/results/`.
 
+## Verification added after the review (2026-12-02)
+
+- `go build ./... && go vet ./...` clean, `gofmt -l .` empty. Targeted tests for the fixed defects and `TestReadmeThreeBrokerQuickStart` pass (list in docs/EVOLUTION.md section 5.1). The whole race suite was not rerun; no Go code changed.
+- Backward compatibility (`tools/compatcheck.sh`): a segment log written by ba60d5f is rejected by the current code (checksum mismatch on the first batch; default recovery empties the log). Recorded as an open item, not fixed. See docs/EVOLUTION.md.
+- Defect index, architectural evolution and open problems: docs/EVOLUTION.md.
+
 ## Implemented and verified
 
 - Storage, Raft, broker core, deterministic simulation, wire protocol and auth, node server (as in earlier rounds, still passing).

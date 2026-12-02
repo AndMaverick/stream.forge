@@ -31,12 +31,14 @@ process harness.
 
 | | Files | Lines | Code lines (no blanks or comments) | Functions | Methods | Types |
 |---|---|---|---|---|---|---|
-| Application and tool source | 43 | 16987 | 14647 | 213 | 593 | 198 |
-| Test source | 24 | 8256 | 7680 | 272 | 33 | 14 |
+| Application and tool source | 43 | 17003 | 14656 | 213 | 593 | 198 |
+| Test source | 26 | 8872 | 8229 | 293 | 36 | 16 |
 
-Test functions: 188; fuzz targets: 6; Go packages: 20.
+Test functions: 200; fuzz targets: 6; Go packages: 21 (after the Round IV review).
 Application source includes `cmd/`, `client/`, `streams/`, `internal/`, `bench/sfbench` and
-`tools/measure`. Per package figures:
+`tools/measure`. Per package figures below and the coverage column are from the
+starting commit 49b2d8d and were not remeasured in Round IV (the review changed
+about 20 lines of application code; totals above are current):
 
 | Package | Code lines | Functions | Methods | Types | Statement coverage % |
 |---|---|---|---|---|---|
@@ -95,6 +97,13 @@ orphaning a partition in flight; a degraded replica thrashing leadership; dorman
 corruption (a scrubber was added); `OffsetForTime` missing batches after the last sparse
 index entry; a restarted or lagging broker answering `unknown_topic` from stale metadata.
 Round III: the six defects listed in docs/TESTING.md.
+Round IV (independent review, docs/REVIEW.md): R1 critical, an idempotent producer reused
+sequence numbers after a delivery timeout and could lose an acknowledged batch as a
+duplicate; R2 and R3 high, `localcluster.sh` announced readiness after failed checks and
+`sfctl consume -n -commit` committed unprinted records; R4 and R5 medium, commit after seek
+backwards stored nothing and the compose `sfctl` service lost its credentials; R6 and R7 low,
+a CI guard that could not fail and `measure.sh` ignoring the exit status of `go test`. All
+seven fixed with regression tests.
 
 ## 8. Security verification performed
 
@@ -132,5 +141,5 @@ The full list is docs/LIMITATIONS.md. In short: no exactly-once delivery (at lea
 with bounded idempotence); metadata group membership is the static broker list; no topic
 deletion, no producer state expiry; one instance per stream job; repair of a corrupted
 replica is an operator action; benchmarks are single runs on a small shared machine;
-Docker image and CI workflow were written but never executed; no external security
+Docker image, compose stack and CI workflow were inspected in Round IV but never executed; no external security
 review; branch coverage unmeasured.

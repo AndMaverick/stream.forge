@@ -4,6 +4,22 @@ There have been no releases. The product was built in three consecutive
 development rounds (all on 2026-12-01 by the commits listed in DOSSIER.md); each
 heading groups what a round changed. Versions are not assigned.
 
+## Round IV: independent review (commits after 49b2d8d)
+
+Fixed (details and evidence in docs/REVIEW.md)
+- Idempotent producer reused sequence numbers after a delivery timeout, which could
+  drop an acknowledged batch as a duplicate.
+- `tools/localcluster.sh` announced readiness after failed or expired checks; it now
+  fails, stops what it started and checks `up` as well.
+- `sfctl consume -n -commit` committed records it had not printed.
+- `Consumer.Commit` after a backwards `Seek` stored nothing.
+- Compose `sfctl` service lost its credentials when run with a command.
+- CI dependency guard could not fail; `tools/measure.sh` ignored the exit status of
+  `go test`; systemd unit now creates its state directory.
+
+Added: regression tests (`test/scripts`, client, sfctl), a goroutine and descriptor
+leak test, `docs/REVIEW.md`.
+
 ## Round III: completion (commits 9033b33 to the HEAD of this round)
 
 Added

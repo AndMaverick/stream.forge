@@ -29,6 +29,13 @@ current code, not a plan.
   a rolling restart.
 - A job's checkpoint topic and any internal topic are ordinary topics.
 
+## Found in independent review, not changed
+
+Listed in docs/REVIEW.md under accepted limitations: shutdown bounded by the
+supervisor, offset fetch from the controller's local state, producer state rebuilt
+from retained segments, consumer position after an expired session, WAL replay stops
+at the first bad record.
+
 ## Performance boundaries
 
 - One event loop per broker: protocol work uses one core per broker. Raft fsync

@@ -51,6 +51,8 @@ kill -TERM %1        # graceful stop
 
 Three brokers with authentication on one machine, then kill the leader of a
 partition and watch the producer carry on:
+(`start` and `up` exit nonzero and say which broker failed unless every broker
+answers `/readyz`; the walk through below is run by `go test ./test/scripts`):
 
 ```
 tools/localcluster.sh start

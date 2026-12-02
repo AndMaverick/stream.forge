@@ -7,7 +7,7 @@ Newly developed software, Go standard library only (go 1.24, no third-party modu
 - Source: 43 files, 16,987 lines (14,647 code lines), 213 functions, 593 methods, 198 types, in 20 packages (includes `bench/sfbench` and `tools/measure`).
 - Tests: 24 files, 8,256 lines (7,680 code lines), 188 test functions and 6 fuzz targets. All packages pass with `go test -p 1 -count=1 ./...`. `go build`, `go vet`, `gofmt -l` clean. No em dash in any file. `go.mod` has no dependencies.
 - Statement coverage (`go test -cover`): client 86.7, cmd/sfctl 85.6, cmd/streamforged 94.1, cluster 84.1, codec 97.4, node 81.7, raft 84.9, record 83.0, resource 88.0, seglog 79.0, sim 86.8, simnet 100, tlsutil 96.9, vfs 70.1, wire 97.2, streams 88.8. The end-to-end package has no statements of its own (real processes). Branch coverage: not measured (toolchain does not report it).
-- Race detector after the final change: client, streams, cluster, node, e2e (race-instrumented daemons) and cmd all pass, no data race. An earlier whole-tree race run found none; the whole tree was not re-run after the last change.
+- Race detector, whole tree (`go test -race -p 1 -count=1 ./...`, 6m34s, load 2 to 4) at 767d1fa, the last commit that changed Go code: every package passes, no data race. Later commits change documents and the systemd unit only. Round IV independent review: docs/REVIEW.md (7 defects confirmed and fixed, 1 critical, 2 high, 2 medium, 2 low); simulation with `SF_SIM_SEEDS=200` passes; this STATUS keeps the Round III coverage and benchmark figures, which were not remeasured.
 - Fuzz, 15 s each: six targets, 465k to 1.1M executions each, no crash. Short runs only.
 - Flakiness: e2e passed 3 of 3 consecutive runs after the last fix; no larger repetition made.
 - Benchmarks (single 300,000 message run, 3 broker processes on 2 shared vCPUs, load 3 to 5, fsync before ack): produce rf3 acks=all 1 KiB 30k msg/s (1 producer), 36k (4 producers); 100 B x4 236k msg/s; consume 347k msg/s; commit latency p50 1.94 ms, p99 3.21 ms; end to end p50 2.07 ms; leader SIGKILL first acked write after 631 ms; whole cluster SIGKILL restart ready in 1,049 ms, first fetch 1,993 ms. Details and the 60k run: docs/BENCHMARKS.md, `bench/results/`.
@@ -27,8 +27,8 @@ Lost `acks=leader` acknowledgement on a single replica; fresh broker answering f
 
 ## Not verified or not done
 
-- Docker image never built (no Docker daemon here); `docker compose config` parses. CI workflow YAML validated but never run on a CI service.
-- `tools/localcluster.sh` is written but was not run end to end; the README 3-broker quick start is therefore not verified through that script (the single broker quick start was verified by hand).
+- Docker image never built (no Docker daemon here); compose file and CI workflow parse as YAML but were never run. `staticcheck` and `govulncheck` could not be installed (egress policy); `go vet` and `gofmt -s` are clean.
+- `tools/localcluster.sh` and both README quick starts were run for real in Round IV and are covered by `test/scripts`.
 - Simulation with more than the default seeds not run this round. Merged coverage (`COVER_MERGED=1`) not run. No static analysis beyond `go vet`. No external security review. Benchmarks are single runs.
 - `measurements/` holds the output of the last `tools/measure.sh` run.
 
@@ -40,9 +40,8 @@ Lost `acks=leader` acknowledgement on a single replica; fresh broker answering f
 
 ## Next steps in order
 
-1. Run `tools/localcluster.sh up` and follow the README quick start end to end; fix any discrepancy; add the `secrets/admin.secret` note to the compose file.
 2. Build the Docker image and run the compose stack where a Docker daemon exists.
-3. `SF_SIM_SEEDS=200 go test -p 1 ./internal/sim`; a full `go test -race -p 1 ./...`; longer fuzz runs; a repeat of the e2e package 20 times to measure flakiness.
+3. Longer fuzz runs; a repeat of the e2e package 20 times to measure flakiness.
 4. Repeat the benchmarks on a quiet machine and record repeat runs.
 
 ## How to run

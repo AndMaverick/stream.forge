@@ -527,6 +527,7 @@ func (k *Consumer) reset(ctx context.Context, ps *partState, epoch int, resp clu
 		k.buffered -= ps.bytes
 		ps.buf, ps.bytes = nil, 0
 		ps.pos, ps.next = off, off
+		ps.committed = -1
 		ps.epoch++
 		k.resets++
 		k.broadcast()
@@ -625,6 +626,7 @@ func (k *Consumer) Seek(tp TP, offset int64) error {
 	k.buffered -= ps.bytes
 	ps.buf, ps.bytes = nil, 0
 	ps.pos, ps.next = offset, offset
+	ps.committed = -1 // the position moved, so what was committed says nothing about it
 	ps.epoch++
 	close(k.room)
 	k.room = make(chan struct{})

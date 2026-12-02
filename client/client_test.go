@@ -874,3 +874,45 @@ func TestIdempotentSequenceAfterDeliveryTimeout(t *testing.T) {
 	}
 	p.Close(ctx)
 }
+
+// Commit stores the consumer's position. After a Seek backwards the position is
+// below what was committed before; Commit used to skip it, so a replay that was
+// committed and then crashed resumed from the old, later offset.
+func TestCommitAfterSeekBackwardsStoresThePosition(t *testing.T) {
+	e := newEnv(t)
+	e.topic("sk", 1)
+	fill(t, e, "sk", 0, 10)
+	ctx := ctxT(t, 30*time.Second)
+	tp := client.TP{Topic: "sk", Partition: 0}
+	k, err := e.c.NewConsumer(ctx, client.ConsumerConfig{Group: "gsk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close(ctx)
+	if err := k.Assign(ctx, tp); err != nil {
+		t.Fatal(err)
+	}
+	for got := 0; got < 10; {
+		recs, err := k.Poll(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got += len(recs)
+	}
+	if err := k.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.Seek(tp, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	c, err := k.Committed(ctx, tp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c[tp] != 3 {
+		t.Fatalf("committed %d after seeking back to 3 and committing", c[tp])
+	}
+}

@@ -244,3 +244,27 @@ func TestParseHelpers(t *testing.T) {
 		t.Fatal("bad spec accepted")
 	}
 }
+
+// consume -n stops in the middle of a polled batch. The records it did not print
+// must not be committed: the next run of the group has to start right after the
+// last record that was printed.
+func TestConsumeCommitCoversOnlyPrintedRecords(t *testing.T) {
+	n := startBroker(t, nil)
+	mustSF(t, n, "", "topics", "create", "t", "-partitions", "1")
+	var in strings.Builder
+	for i := 0; i < 10; i++ {
+		fmt.Fprintf(&in, "r%d\n", i)
+	}
+	mustSF(t, n, in.String(), "produce", "-topic", "t", "-partition", "0")
+	out := mustSF(t, n, "", "consume", "-topic", "t", "-group", "g", "-n", "3", "-wait", "5s", "-commit")
+	if out != "r0\nr1\nr2\n" {
+		t.Fatalf("first run printed %q", out)
+	}
+	if out := mustSF(t, n, "", "lag", "-group", "g", "-topic", "t"); !strings.HasSuffix(strings.TrimSpace(out), "7") {
+		t.Fatalf("lag after printing and committing 3 of 10 records: %q", out)
+	}
+	out = mustSF(t, n, "", "consume", "-topic", "t", "-group", "g", "-n", "3", "-wait", "5s", "-commit")
+	if out != "r3\nr4\nr5\n" {
+		t.Fatalf("second run printed %q, want the records after the ones already committed", out)
+	}
+}

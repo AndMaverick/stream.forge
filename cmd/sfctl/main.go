@@ -572,6 +572,7 @@ func (m *commander) consume(args []string) error {
 	}
 	enc := json.NewEncoder(m.out)
 	count := 0
+	printed := map[client.TP]int64{} // next offset after the last record written, per partition
 	for *n == 0 || count < *n {
 		pctx := m.ctx
 		var pcancel context.CancelFunc = func() {}
@@ -591,6 +592,7 @@ func (m *commander) consume(args []string) error {
 				break
 			}
 			count++
+			printed[client.TP{Topic: r.Topic, Partition: r.Partition}] = r.Offset + 1
 			if *format == "json" {
 				enc.Encode(map[string]any{"topic": r.Topic, "partition": r.Partition, "offset": r.Offset, "timestamp": r.Timestamp,
 					"key": string(r.Key), "value": string(r.Value), "tombstone": r.Value == nil})
@@ -604,8 +606,12 @@ func (m *commander) consume(args []string) error {
 	if *commit {
 		cctx, c := context.WithTimeout(context.Background(), m.timeout)
 		defer c()
-		if err := k.Commit(cctx); err != nil {
-			return err
+		// Commit what was written, not the consumer's position: a poll can
+		// return more records than -n lets through, and those were never shown.
+		if len(printed) > 0 {
+			if err := k.CommitOffsets(cctx, printed); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

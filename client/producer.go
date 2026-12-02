@@ -578,6 +578,14 @@ func (w *worker) deliver(items []*item) {
 		p.c.invalidate()
 		select {
 		case <-ctx.Done():
+			if p.cfg.Idempotent {
+				// A request may have been stored although no response arrived.
+				// The next batch must not reuse these sequence numbers: a broker
+				// that stored this batch would take the new one for a retry,
+				// answer success and drop it. A new producer id starts every
+				// partition again from sequence zero.
+				p.resetPID(gen)
+			}
 			w.finish(items, nil, deliveryErr(last))
 			return
 		case <-time.After(backoff):

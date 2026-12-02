@@ -839,3 +839,38 @@ func TestSortedAssignmentHelper(t *testing.T) {
 		t.Fatalf("%v", a)
 	}
 }
+
+// A delivery timeout leaves the fate of an idempotent batch unknown: the broker
+// may have stored it although every response was lost. The next batch must not
+// reuse that batch's sequence numbers, or a broker that did store it takes the
+// new batch for a retry, answers success with Duplicate set, and drops it.
+func TestIdempotentSequenceAfterDeliveryTimeout(t *testing.T) {
+	e := newEnv(t)
+	e.topic("seq", 1)
+	ctx := ctxT(t, 30*time.Second)
+	p := e.c.NewProducer(client.ProducerConfig{Idempotent: true, Delivery: 800 * time.Millisecond})
+	if _, err := p.SendSync(ctx, client.Message{Topic: "seq", Manual: true, Value: []byte("warmup")}); err != nil {
+		t.Fatal(err)
+	}
+	e.proxy.blackhole.Store(true)
+	_, err := p.SendSync(ctx, client.Message{Topic: "seq", Manual: true, Value: []byte("unknown-fate")})
+	if err == nil {
+		t.Fatal("expected a delivery error while every response is swallowed")
+	}
+	e.proxy.blackhole.Store(false)
+	res, err := p.SendSync(ctx, client.Message{Topic: "seq", Manual: true, Value: []byte("next")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs := readAll(t, e.c, "seq", 0)
+	var next int
+	for _, r := range recs {
+		if string(r.Value) == "next" {
+			next++
+		}
+	}
+	if next != 1 || res.Duplicate {
+		t.Fatalf("an acknowledged message is missing: stored %d copies of it, result %+v, log %d records", next, res, len(recs))
+	}
+	p.Close(ctx)
+}

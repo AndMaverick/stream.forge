@@ -132,7 +132,7 @@ AndMaverick. Development took place in three rounds on 2026-12-01 (storage, Raft
 broker core and simulation; wire protocol, node server and client; daemon, CLI, streams,
 client tests, process tests, benchmarks and documentation), followed by completion work
 on 2026-12-02 that is part of the same history (`git log` lists every commit).
-This dossier makes no statement about which tools produced the code. There has been no
+The software was developed for and is owned by AndMaverick LLC. There has been no
 deployment, no customer or user, and no production use.
 
 ## 11. Known limitations and remaining work
